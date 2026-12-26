@@ -358,14 +358,14 @@ a{color:inherit;text-underline-offset:3px}a:hover{text-decoration-thickness:2px}
 .crumbs a:hover{background:var(--surface-muted);color:var(--fg)}.crumbs a[aria-current]{color:var(--fg);background:var(--surface-muted)}
 .stamp{margin-left:auto;color:var(--fg-muted);font-size:13px;white-space:nowrap}
 .page{padding-top:24px;padding-bottom:48px}
-.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;margin-bottom:24px}
+.page>*+*{margin-top:24px}.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px}
 .page-head h1{margin:0;font-size:24px;line-height:32px;font-weight:700}
 .page-head>div:first-child{flex:1 1 480px;min-width:0}.page-head p{margin:4px 0 0;color:var(--fg-muted);overflow-wrap:anywhere}.page-head .actions{margin-left:auto;display:flex;gap:8px}
 h2{margin:0;font-size:16px;line-height:24px;font-weight:600}h3{margin:16px 0 8px;font-size:14px;font-weight:600}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:20px;min-width:0}
-.card+.card{margin-top:24px}.card-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}.card-head .meta{margin-left:auto}
+.card-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}.card-head .meta{margin-left:auto}
 .stack>*+*{margin-top:24px}.stack>*,.layout>*{min-width:0}.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
-.projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:24px;align-items:start}
+.projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:24px;align-items:stretch}
 .meta{color:var(--fg-muted);font-size:13px;line-height:18px;font-weight:500}.muted{color:var(--fg-muted)}
 .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 code{font:13px/18px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface-muted);padding:2px 6px;border-radius:6px}
@@ -414,10 +414,32 @@ details>summary::before{content:"›";display:inline-block;transition:transform 
 dl.facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;margin:0}dl.facts dt{color:var(--fg-muted);font-size:13px;font-weight:500;padding-top:2px}dl.facts dd{margin:0;overflow-wrap:anywhere}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .alert{border-left:4px solid var(--warning)}
+.ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.strong{font-weight:600}
+.pcard{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);min-width:0}
+.pcard>*{padding:20px}.pcard>*+*{border-top:1px solid var(--border)}
+.pc-head{display:flex;align-items:flex-start;gap:12px}.pc-title{flex:1;min-width:0}.pc-title h2{font-size:18px}.pc-title a{text-decoration:none}.pc-title a:hover{text-decoration:underline}.pc-title p{margin:2px 0 0}
+.pc-hero{display:grid;grid-template-columns:112px minmax(0,1fr);gap:24px;align-items:center;min-height:152px}
+.pc-stats .meter{grid-template-columns:80px 1fr 64px;margin:16px 0 0}
+.pc-block h3{margin:0 0 10px;font-size:13px;font-weight:500;color:var(--fg-muted)}
+
+.pc-session{display:flex;align-items:center;gap:12px}.pc-session .grow{min-width:0}
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:10px 0 0}
+.pc-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}.pc-foot .meta{min-width:0}.branch{font-family:ui-monospace,Menlo,monospace}
+.btn.primary{text-decoration:none;display:inline-flex;align-items:center}.btn.primary:hover{opacity:.85;background:var(--accent)}
+.donut{position:relative;width:var(--s);height:var(--s)}.donut svg{width:100%;height:100%;display:block}
+.d-track{fill:none;stroke:var(--surface-muted);stroke-width:12}.d-seg{fill:none;stroke:var(--tone);stroke-width:12}
+.donut span{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.donut b{font-size:28px;font-weight:700}.donut b small{font-size:14px;margin-left:1px}.donut span>small{margin-top:4px;font-size:13px;color:var(--fg-muted)}
+.empty-donut b{color:var(--fg-muted)}
+.sbar{display:flex;gap:2px;height:12px;border-radius:var(--pill);overflow:hidden;background:var(--surface-muted)}.sbar i{background:var(--tone);min-width:4px}
+.sbar-legend{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px}
+.sbar-legend li{display:flex;align-items:center;gap:8px;font-size:13px}.sbar-legend i{width:8px;height:8px;border-radius:50%;background:var(--tone)}.sbar-legend b{margin-left:auto}
+.timeline{list-style:none;margin:0;padding:0}.timeline li{position:relative;display:grid;grid-template-columns:12px 96px 160px minmax(0,1fr);gap:12px;align-items:center;padding:10px 0}
+.timeline li+li{border-top:1px solid var(--border)}.timeline i{width:10px;height:10px;border-radius:50%;background:var(--tone)}.timeline .t{text-align:left}
 @media (max-width:1100px){.layout{grid-template-columns:1fr}}
-@media (max-width:768px){.page-head>div:first-child{flex-basis:100%}.card-head{flex-wrap:wrap}.card-head .meta{margin-left:0}.topbar-in,.page{padding:0 16px}.page{padding-top:16px}.stamp{display:none}
+@media (max-width:768px){.pc-hero{grid-template-columns:88px 1fr;gap:16px}.donut{--s:88px!important}.timeline li{grid-template-columns:12px 80px minmax(0,1fr)}.timeline li .grow{grid-column:2/-1}.pcard>*{padding:16px}.page-head>div:first-child{flex-basis:100%}.card-head{flex-wrap:wrap}.card-head .meta{margin-left:0}.topbar-in,.page{padding:0 16px}.page{padding-top:16px}.stamp{display:none}
 .projects{grid-template-columns:1fr;gap:16px}.kpis{grid-template-columns:repeat(2,1fr)}.kpi:nth-child(3){border-left:0}.kpi:nth-child(n+3){border-top:1px solid var(--border)}
-.meter{grid-template-columns:1fr 64px}.meter span{grid-column:1/-1}.card{padding:16px}.card+.card,.stack>*+*{margin-top:16px}
+.meter{grid-template-columns:1fr 64px}.meter span{grid-column:1/-1}.card{padding:16px}.page>*+*,.stack>*+*{margin-top:16px}
 .toolbar .field{flex:1 1 100%}dl.facts{grid-template-columns:1fr;gap:4px}dl.facts dd{margin-bottom:8px}
 .page-head .actions{margin-left:0}.hide-sm{display:none}}`;
 
@@ -445,29 +467,82 @@ function page(title, body, { crumbs = [], refresh = 60 } = {}) {
 <main id="main" class="page">${body}</main><script>${SCRIPT}</script></body></html>`;
 }
 
+// Donut with the done share of live tasks; a dash when the project declares no tasks.
+function donut(counts, size = 112) {
+  const live = ORDER.filter((s) => s !== "out").reduce((n, s) => n + (counts[s] || 0), 0);
+  const r = 44, c = 2 * Math.PI * r;
+  if (!live) return `<div class="donut empty-donut" style="--s:${size}px"><svg viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="${r}" class="d-track"/></svg><span><b>—</b><small>sin tareas</small></span></div>`;
+  let off = 0;
+  const segs = ["done", "doing", "blocked", "todo"].map((s) => {
+    const len = c * (counts[s] || 0) / live;
+    const seg = len ? `<circle cx="56" cy="56" r="${r}" class="d-seg" data-tone="${TASK[s][1]}" stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>` : "";
+    off += len;
+    return seg;
+  }).join("");
+  const done = 100 * (counts.done || 0) / live;
+  return `<div class="donut" style="--s:${size}px"><svg viewBox="0 0 112 112" role="img" aria-label="${pct(done)} de las tareas hechas">
+    <circle cx="56" cy="56" r="${r}" class="d-track"/><g transform="rotate(-90 56 56)">${segs}</g></svg>
+    <span><b class="num">${Math.floor(done)}<small>%</small></b><small>hechas</small></span></div>`;
+}
+
+function statusBar(counts) {
+  const keys = ["done", "doing", "blocked", "todo"].filter((s) => counts[s]);
+  const total = keys.reduce((n, s) => n + counts[s], 0);
+  if (!total) return "";
+  return `<div class="sbar" role="img" aria-label="${keys.map((s) => `${TASK[s][0]} ${counts[s]}`).join(", ")}">${keys.map((s) => `<i data-tone="${TASK[s][1]}" style="flex:${counts[s]}"></i>`).join("")}</div>
+  <ul class="sbar-legend">${["doing", "blocked", "todo", "done"].filter((s) => counts[s]).map((s) => `<li data-tone="${TASK[s][1]}"><i></i>${TASK[s][0]}<b class="num">${counts[s]}</b></li>`).join("")}</ul>`;
+}
+
 function renderHome(projects) {
-  const alerts = projects.flatMap((p) => p.sessions.filter((s) => s.state === "waiting").map((s) => ({ p, s })));
-  const activity = projects.flatMap((p) => p.sessions.map((s) => ({ p, s }))).sort((a, b) => b.s.updated - a.s.updated).slice(0, 8);
+  const all = projects.flatMap((p) => p.sessions.map((s) => ({ p, s }))).sort((a, b) => b.s.updated - a.s.updated);
+  const alerts = all.filter(({ s }) => s.state === "waiting");
+  const sum = (k) => projects.reduce((n, p) => n + (p.taskCounts[k] || 0), 0);
+  const working = all.filter(({ s }) => s.state === "working").length;
+
   const card = (p) => {
-    const counts = ORDER.filter((s) => p.taskCounts[s] && s !== "out" && s !== "done").map((s) => `<span class="badge" data-tone="${TASK[s][1]}"><i></i>${TASK[s][0]} <b class="num">${p.taskCounts[s]}</b></span>`).join("");
     const s = p.sessions[0];
-    return `<article class="card">
-      <div class="card-head"><h2><a href="/p/${enc(p.name)}">${esc(p.name)}</a></h2><span class="meta">${esc(p.status)}</span></div>
-      ${p.progress.map(meter).join("")}
-      ${counts ? `<div class="counts">${counts}</div>` : ""}
-      ${s ? `<ul class="sessions">${sessionRow(s)}</ul>` : `<p class="empty">Sin sesiones registradas.</p>`}
-      ${p.pending.length ? `<h3>Pendiente</h3><ul class="pending">${p.pending.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-      <div class="foot meta"><span>${esc(p.dir.replace(os.homedir(), "~"))}${p.exists ? "" : " · no existe"}</span>
-        ${p.git ? `<span>Rama ${esc(p.git.branch)}</span><span>${p.git.dirty ? `${p.git.dirty} cambios sin guardar` : "Sin cambios pendientes"}</span>` : ""}</div>
-      <a class="more" href="/p/${enc(p.name)}">Ver proyecto →</a>
+    const parity = p.progress.find((b) => b.label === "Paridad");
+    const hasTasks = Object.keys(p.taskCounts).length > 0;
+    return `<article class="pcard">
+      <header class="pc-head">
+        <div class="pc-title"><h2><a href="/p/${enc(p.name)}">${esc(p.name)}</a></h2><p class="meta ellipsis" title="${esc(p.dir)}">${esc(p.dir.replace(os.homedir(), "~"))}</p></div>
+        ${s ? sessionBadge(s.state) : badge(["Sin sesión", "muted"])}
+      </header>
+      <div class="pc-hero">
+        ${donut(p.taskCounts)}
+        <div class="pc-stats">
+          ${hasTasks ? statusBar(p.taskCounts) : `<p class="empty">Este proyecto no declara tareas.</p>`}
+          ${parity ? meter(parity) : ""}
+        </div>
+      </div>
+      <section class="pc-block">
+        <h3>Última sesión</h3>
+        ${s ? `<div class="pc-session"><div class="grow"><div class="strong ellipsis">${esc(s.title)}</div><div class="meta">${esc(s.tool)} · ${ago(s.updated)}</div></div>${copyBtn(s.resume, "Retomar")}</div>
+          ${s.last ? `<p class="quote clamp">${esc(s.last.slice(0, 280))}</p>` : ""}` : `<p class="empty">Sin sesiones registradas.</p>`}
+      </section>
+      <section class="pc-block">
+        <h3>Pendiente</h3>
+        ${p.pending.length ? `<ul class="pending">${p.pending.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="empty">Nada pendiente.</p>`}
+      </section>
+      <footer class="pc-foot">
+        <span class="meta">${p.git ? `<span class="branch">${esc(p.git.branch)}</span> · ${p.git.dirty ? `${p.git.dirty} cambios sin guardar` : "sin cambios"}` : p.exists ? "Sin git" : "La carpeta no existe"}</span>
+        <a class="btn sm primary" href="/p/${enc(p.name)}">Ver proyecto</a>
+      </footer>
     </article>`;
   };
+
   return page("Proyectos", `
     <div class="page-head"><div><h1>Proyectos</h1><p>Qué tienes en marcha y cómo retomarlo.</p></div></div>
-    ${alerts.length ? `<section class="card alert" aria-live="polite"><h2>Esperando tu respuesta</h2><ul class="rows">${alerts.map(({ p, s }) => `<li><a href="/p/${enc(p.name)}">${esc(p.name)}</a><span class="grow">«${esc(s.title)}»</span><span class="meta">parada ${ago(s.updated)}</span></li>`).join("")}</ul></section><div style="height:24px"></div>` : ""}
+    <section class="kpis" aria-label="Resumen">
+      <div class="kpi"><span class="meta">Proyectos</span><b>${projects.length}</b><span class="meta">registrados en memoria</span></div>
+      <div class="kpi"><span class="meta">Sesiones trabajando</span><b>${working}</b><span class="meta">${alerts.length ? `${alerts.length} esperan respuesta` : "ninguna espera respuesta"}</span></div>
+      <div class="kpi"><span class="meta">Tareas en curso</span><b>${sum("doing")}</b><span class="meta">${sum("todo")} por empezar</span></div>
+      <div class="kpi"><span class="meta">Bloqueadas</span><b>${sum("blocked")}</b><span class="meta">necesitan decisión</span></div>
+    </section>
+    ${alerts.length ? `<section class="card alert"><div class="card-head"><h2>Esperando tu respuesta</h2></div><ul class="rows">${alerts.map(({ p, s }) => `<li><a href="/p/${enc(p.name)}">${esc(p.name)}</a><span class="grow">«${esc(s.title)}»</span><span class="meta">parada ${ago(s.updated)}</span></li>`).join("")}</ul></section>` : ""}
     <div class="projects">${projects.map(card).join("") || `<p class="empty">No hay proyectos en memory/index.md.</p>`}</div>
-    <section class="card" style="margin-top:24px"><div class="card-head"><h2>Actividad reciente</h2></div>
-      ${activity.length ? `<ul class="rows">${activity.map(({ p, s }) => `<li><a href="/p/${enc(p.name)}">${esc(p.name)}</a><span class="grow muted">${esc(s.tool)} · ${esc(s.title)}</span><span class="meta num">${ago(s.updated)}</span></li>`).join("")}</ul>` : `<p class="empty">Sin actividad.</p>`}
+    <section class="card"><div class="card-head"><h2>Actividad reciente</h2></div>
+      ${all.length ? `<ol class="timeline">${all.slice(0, 8).map(({ p, s }) => `<li data-tone="${SESSION[s.state][1]}"><i></i><span class="meta num t">${ago(s.updated)}</span><a href="/p/${enc(p.name)}">${esc(p.name)}</a><span class="grow muted ellipsis">${esc(s.tool)} · ${esc(s.title)}</span></li>`).join("")}</ol>` : `<p class="empty">Sin actividad.</p>`}
     </section>`, { crumbs: [["/", "Proyectos"]] });
 }
 
