@@ -1,0 +1,11 @@
+{
+  "name": "ai-workspace-hub",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dashboard": "node scripts/dashboard.mjs"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  }
+}
