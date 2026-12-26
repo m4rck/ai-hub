@@ -17,6 +17,7 @@ import os from "node:os";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
+import { lintNote } from "./lib/notes-lint.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MEMORY = path.join(ROOT, "memory");
@@ -264,6 +265,7 @@ function summary(p) {
   const ep = epics(note);
   return {
     ...p, exists, epics: ep.map(({ name, status }) => ({ name, status })),
+    lint: lintNote(p.name, note, readIndex().map((x) => x.name)).length,
     pending: section(note, "Pending").slice(0, 3),
     progress: progress(status),
     taskCounts: countBy(ts.length ? ts : ep.flatMap((e) => e.tasks), "status"),
@@ -280,6 +282,7 @@ function detail(p) {
   const ts = exists ? tasks(p, note) : [];
   return {
     ...p, exists, note, epics: epics(note),
+    lint: lintNote(p.name, note, readIndex().map((x) => x.name)),
     progress: progress(status),
     history: history(status),
     report: status ? { file: path.relative(p.dir, status), text: fs.readFileSync(status, "utf8") } : null,
@@ -663,7 +666,7 @@ function renderHome(projects) {
     const dirty = p.repos.length ? p.repos.filter((r) => r.dirty).length : p.git?.dirty || 0;
     return `<li class="prow">
       <div class="pr-name"><a class="stretch" href="/p/${enc(p.name)}">${esc(p.name)}</a>
-        <span class="meta ellipsis" title="${esc(p.status)}">${esc(p.status)}</span></div>
+        <span class="meta ellipsis" title="${esc(p.status)}">${esc(p.status)}</span>${p.lint ? `<span class="meta warn">${p.lint} note format ${p.lint === 1 ? "issue" : "issues"}</span>` : ""}</div>
       <div class="pr-session">${s ? `${sessionBadge(s.state)}<span class="meta ellipsis">${esc(s.tool)} · ${ago(s.updated)}</span>` : badge(["No session", "muted"])}</div>
       <div class="pr-progress">${done === null ? `<span class="meta">No tasks tracked</span>` : `<div class="track"><i style="width:${done}%"></i></div><b class="num">${Math.floor(done)}%</b>`}
         ${parity ? `<span class="meta num">parity ${pct(parity.pct)}</span>` : ""}</div>
@@ -741,7 +744,9 @@ function renderProject(d) {
     <div class="page-head"><div><h1>${esc(d.name)}</h1>
       <p>${esc(d.status)} · ${esc(d.dir.replace(os.homedir(), "~"))}${d.git ? ` · branch ${esc(d.git.branch)} · ${d.git.dirty ? `${d.git.dirty} uncommitted changes` : "no pending changes"}` : ""}</p></div>
       ${d.sessions[0] ? `<div class="actions">${copyBtn(d.sessions[0].resume, "Resume last session")}</div>` : ""}</div>
-    <div class="stack">${kpis}
+    <div class="stack">${d.lint.length ? `<section class="card alert"><div class="card-head"><h2>Note format issues</h2><span class="meta">memory/projects/${esc(d.name)}.md</span></div>
+      <p class="meta">The dashboard may miss tasks until these are fixed. Ask the agent to fix the note, or run <code>node scripts/lint-notes.mjs</code>.</p>
+      <ul class="rows">${d.lint.map((w) => `<li>${w.line ? `<span class="meta num">line ${w.line}</span>` : ""}<span class="grow">${esc(w.msg)}</span></li>`).join("")}</ul></section>` : ""}${kpis}
     <div class="layout"><div class="stack">
       ${d.history.length || d.progress.length ? `<section class="card"><div class="card-head"><h2>Progress</h2>${d.report ? `<span class="meta">${esc(d.report.file)}</span>` : ""}</div>${d.history.length ? chart(d.history) : d.progress.map(meter).join("")}</section>` : ""}
       ${epicsCard(d.epics)}

@@ -23,6 +23,7 @@ skills/        "orchestrator" skill (linked into ~/.config/opencode/skills)
 ./scripts/sessions.sh             # recent OpenCode sessions per registered project
 ./scripts/doctor.sh               # checks the installation
 ./scripts/install-autocommit.sh   # commit (and push) memory/ every 15 min via launchd
+node scripts/lint-notes.mjs       # check project notes follow the format the dashboard expects
 ```
 
 ## Workflow

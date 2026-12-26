@@ -34,6 +34,11 @@ echo "==> Global instructions (symlinks)"
 ln -sf "$ROOT/instructions/AGENTS.md" "$HOME/.config/opencode/AGENTS.md"
 ln -sf "$ROOT/instructions/AGENTS.md" "$HOME/.copilot/copilot-instructions.md"
 
+echo "==> VS Code Copilot Chat instructions (user prompts folder)"
+VSP="$HOME/Library/Application Support/Code/User/prompts"
+mkdir -p "$VSP"
+{ printf -- '---\napplyTo: "**"\ndescription: ai-hub shared memory rules\n---\n\n'; cat "$ROOT/instructions/AGENTS.md"; } > "$VSP/ai-hub.instructions.md"
+
 echo "==> Memory autocommit"
 "$ROOT/scripts/install-autocommit.sh"
 

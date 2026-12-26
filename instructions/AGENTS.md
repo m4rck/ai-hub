@@ -20,6 +20,12 @@ steps are subtasks indented two spaces under it. Markers: `- [ ]` to do, `- [~]`
 Keep lines short (one line each); put long detail under `## Details`, not in the checklist.
 When you start, finish or block a task or subtask, update its checkbox. New piece of work = new task in the right epic (or a new epic).
 
+The dashboard (http://localhost:4747) reads the note, so keep this shape: front matter with `title`, then the fields
+`- **Path:**` (absolute or ~ path), optionally `- **Repos:** a, b` (sub-folders of Path for multi-repo projects),
+`- **Progress:** <path to STATUS.md>` and `- **Tasks:** <glob of backlog YAML>` (projects with their own backlog), and the
+sections `## Status`, `## Epics`, `## Pending`, `## Decisions`, `## Sessions`. Every project note has a row in `index`.
+Check the format with `node ~/git/src/github.com/ai-hub/scripts/lint-notes.mjs` after editing notes.
+
 What to update: **Status** (date YYYY-MM-DD + one line), **Pending**, **Decisions**, **Sessions**,
 and the Status column of `index` if it changes. Keep notes short, write them in English, no secrets.
 
