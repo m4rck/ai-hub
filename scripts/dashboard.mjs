@@ -236,8 +236,11 @@ function epics(note) {
 // so git/opencode/copilot reads (≈1.5 s for several repos) never block a page view. First hit computes inline.
 const CACHE = new Map();
 const FRESH_MS = 15_000;
-function cached(key, fn) {
+let DATA_AT = Date.now(); // when the data shown on the current page was computed
+function cached(key, fn, force = false) {
   const hit = CACHE.get(key);
+  if (force) { OC_LIST.clear(); const value = fn(); CACHE.set(key, { value, at: Date.now() }); DATA_AT = Date.now(); return value; }
+  if (hit) DATA_AT = hit.at;
   if (hit && Date.now() - hit.at < FRESH_MS) return hit.value;
   if (hit) {
     if (!hit.refreshing) { hit.refreshing = true; setImmediate(() => { try { CACHE.set(key, { value: fn(), at: Date.now() }); } catch { hit.refreshing = false; } }); }
@@ -245,6 +248,7 @@ function cached(key, fn) {
   }
   const value = fn();
   CACHE.set(key, { value, at: Date.now() });
+  DATA_AT = Date.now();
   return value;
 }
 
@@ -435,7 +439,7 @@ a{color:inherit;text-underline-offset:3px}a:hover{text-decoration-thickness:2px}
 
 
 
-.stamp{margin-left:auto;color:var(--fg-muted);font-size:13px;white-space:nowrap}
+.stamp{margin-left:auto;color:var(--fg-muted);font-size:13px;white-space:nowrap}.refresh{display:inline-flex;align-items:center;gap:6px;text-decoration:none}.refresh svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.refresh[aria-busy=true] svg{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .crumbs{min-width:0;overflow:hidden;padding-left:16px;border-left:1px solid var(--border)}
 .crumbs ol{display:flex;align-items:center;gap:4px;list-style:none;margin:0;padding:0;min-width:0}
 .crumbs li{display:flex;align-items:center;gap:4px;min-width:0}
@@ -585,6 +589,8 @@ document.querySelectorAll("main section.card").forEach(card=>{
   btn.onclick=()=>{const c=!card.classList.contains("collapsed");set(c);c?closed.add(key):closed.delete(key);localStorage.setItem("collapsed-cards",JSON.stringify([...closed]))};
   head.append(btn);set(closed.has(key));
 });
+if(location.search.includes("fresh"))history.replaceState(null,"",location.pathname);
+document.querySelector(".refresh")?.addEventListener("click",e=>e.currentTarget.setAttribute("aria-busy","true"));
 const tbl=document.querySelector("#tasks");if(tbl){
   const q=document.querySelector("#q"),area=document.querySelector("#area"),shown=document.querySelector("#shown");
   const off=new Set(JSON.parse(localStorage.getItem("hidden-status")||'["done","out"]'));
@@ -605,7 +611,8 @@ function page(title, body, { crumbs = [], refresh = 60 } = {}) {
 ${crumbs.length > 1 ? `<nav class="crumbs" aria-label="Breadcrumb"><ol>${crumbs.map(([h, t], i) => i === crumbs.length - 1
   ? `<li><span aria-current="page">${esc(t)}</span></li>`
   : `<li><a href="${h}">${esc(t)}</a><svg class="sep" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></li>`).join("")}</ol></nav>` : ""}
-<span class="stamp">Updated ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span></div></header>
+<span class="stamp">Updated ${new Date(DATA_AT).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
+<a class="btn sm refresh" href="?fresh=1" title="Reload the data now" aria-label="Refresh data"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>Refresh</a></div></header>
 <main id="main" class="page">${body}</main><script>${SCRIPT}</script></body></html>`;
 }
 
@@ -792,19 +799,20 @@ http.createServer((req, res) => {
       if (!f.startsWith(ASSETS) || !fs.existsSync(f)) return notFound();
       return send(200, TYPES[path.extname(f)] || "application/octet-stream", fs.readFileSync(f), { "cache-control": "max-age=86400" });
     }
+    const fresh = url.searchParams.has("fresh");
     const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     const api = parts[0] === "api";
     if (api) parts.shift();
     if (!parts.length) {
-      const data = cached("home", () => readIndex().map(summary));
+      const data = cached("home", () => readIndex().map(summary), fresh);
       return api ? json(data) : html(renderHome(data));
     }
     if (parts[0] !== "p" || !parts[1]) return notFound();
     const p = findProject(parts[1]);
     if (!p) return notFound();
-    if (parts.length === 2) { const d = cached(`p:${p.name}`, () => withCommits(detail(p))); return api ? json(d) : html(renderProject(d)); }
+    if (parts.length === 2) { const d = cached(`p:${p.name}`, () => withCommits(detail(p)), fresh); return api ? json(d) : html(renderProject(d)); }
     if (parts[2] === "t" && parts[3]) {
-      const t = cached(`t:${p.name}:${parts[3]}`, () => taskDetail(p, parts[3]));
+      const t = cached(`t:${p.name}:${parts[3]}`, () => taskDetail(p, parts[3]), fresh);
       if (!t) return notFound();
       return api ? json(t) : html(renderTask(p, t));
     }
