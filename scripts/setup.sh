@@ -30,5 +30,7 @@ echo "==> Skill orchestrator -> ~/.config/opencode/skills/orchestrator"
 mkdir -p "$HOME/.config/opencode/skills"
 ln -sfn "$ROOT/skills/orchestrator" "$HOME/.config/opencode/skills/orchestrator"
 
-echo "==> Instrucciones globales: añade instructions/AGENTS.md a ~/.config/opencode/AGENTS.md y ~/.copilot/copilot-instructions.md"
+echo "==> Instrucciones globales (enlaces)"
+ln -sf "$ROOT/instructions/AGENTS.md" "$HOME/.config/opencode/AGENTS.md"
+ln -sf "$ROOT/instructions/AGENTS.md" "$HOME/.copilot/copilot-instructions.md"
 echo "Listo. Prueba: ./scripts/sessions.sh"
