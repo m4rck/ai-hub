@@ -26,5 +26,9 @@ else
   echo "   Añade el bloque de config/opencode.mcp.jsonc a ~/.config/opencode/opencode.jsonc"
 fi
 
+echo "==> Skill orchestrator -> ~/.config/opencode/skills/orchestrator"
+mkdir -p "$HOME/.config/opencode/skills"
+ln -sfn "$ROOT/skills/orchestrator" "$HOME/.config/opencode/skills/orchestrator"
+
 echo "==> Instrucciones globales: añade instructions/AGENTS.md a ~/.config/opencode/AGENTS.md y ~/.copilot/copilot-instructions.md"
-echo "Listo. Siguiente: ./scripts/start-kanban.sh"
+echo "Listo. Prueba: ./scripts/sessions.sh"
