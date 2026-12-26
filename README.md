@@ -58,6 +58,7 @@ Work inside a project is grouped in epics (in the note):
 ```
 
 Hierarchy: epic (`###`) → task (checklist item) → subtask (indented checklist item).
+Tasks that belong to no epic go under `## Tasks` with the same format. An epic is a collection of related tasks, not a repo or an app.
 
 Markers: `[ ]` to do, `[~]` in progress, `[x]` done, `[!]` blocked, `[-]` dropped.
 

@@ -212,20 +212,31 @@ function repoCommits(rs, n = 15) {
 //   - [ ] task  [~] doing  [x] done  [!] blocked  [-] dropped
 //     - [ ] subtask           (indented under its task; same markers)
 const MARK = { " ": "todo", "~": "doing", "x": "done", "X": "done", "!": "blocked", "-": "out" };
+function checklist(lines) {
+  const items = [];
+  for (const l of lines) {
+    const m = l.match(/^(\s*)- \[([ ~xX!-])\]\s*(.+)$/);
+    if (!m) continue;
+    const item = { title: m[3].trim(), status: MARK[m[2]], subtasks: [] };
+    if (m[1].length >= 2 && items.length) items.at(-1).subtasks.push(item);
+    else items.push(item);
+  }
+  return items;
+}
+
+// Tasks that belong to no epic: checklist under "## Tasks" (same markers and subtasks as epics).
+function looseTasks(note) {
+  const m = note.match(/^## Tasks\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/m);
+  return m ? checklist(m[1].split("\n")) : [];
+}
+
 function epics(note) {
   const m = note.match(/^## Epics\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/m);
   if (!m) return [];
   return m[1].split(/^### /m).slice(1).map((block) => {
     const [head, ...lines] = block.split("\n");
     const field = (k) => (lines.find((l) => new RegExp(`^- ${k}:`, "i").test(l)) || "").replace(/^- \w+:\s*/i, "").trim();
-    const items = [];
-    for (const l of lines) {
-      const m = l.match(/^(\s*)- \[([ ~xX!-])\]\s*(.+)$/);
-      if (!m) continue;
-      const item = { title: m[3].trim(), status: MARK[m[2]], subtasks: [] };
-      if (m[1].length >= 2 && items.length) items.at(-1).subtasks.push(item);
-      else items.push(item);
-    }
+    const items = checklist(lines);
     const c = countBy(items, "status");
     const derived = !items.length ? "todo" : c.blocked ? "blocked" : c.doing ? "doing" : items.every((t) => t.status === "done" || t.status === "out") ? "done" : c.done ? "doing" : "todo";
     const st = field("Status").toLowerCase();
@@ -268,7 +279,7 @@ function summary(p) {
     lint: lintNote(p.name, note, readIndex().map((x) => x.name)).length,
     pending: section(note, "Pending").slice(0, 3),
     progress: progress(status),
-    taskCounts: countBy(ts.length ? ts : ep.flatMap((e) => e.tasks), "status"),
+    taskCounts: countBy(ts.length ? ts : [...ep.flatMap((e) => e.tasks), ...looseTasks(note)], "status"),
     git: exists ? gitInfo(p.dir) : null,
     repos: exists ? repos(p, note) : [],
     sessions: sessionsFor(p, note),
@@ -281,7 +292,7 @@ function detail(p) {
   const status = exists ? statusFile(p, note) : "";
   const ts = exists ? tasks(p, note) : [];
   return {
-    ...p, exists, note, epics: epics(note),
+    ...p, exists, note, epics: epics(note), loose: looseTasks(note),
     lint: lintNote(p.name, note, readIndex().map((x) => x.name)),
     progress: progress(status),
     history: history(status),
@@ -512,6 +523,7 @@ dl.facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;ma
 .card-head .meta+.collapse{margin-left:8px}.card-head h2+.collapse{margin-left:auto}.card-head h2+.meta{margin-left:auto}
 .collapsed .collapse svg{transform:rotate(-90deg)}.collapsed>:not(.card-head){display:none}.collapsed>.card-head{margin-bottom:0}
 .more-btn{margin-top:12px}
+.loose{border-top:1px solid var(--border);padding-top:4px}.loose h3{margin:12px 0 4px;font-size:13px;font-weight:500;color:var(--fg-muted)}.loose .epic-tasks{margin-left:0}
 .epic{border-top:1px solid var(--border)}.epic:first-of-type{border-top:0}
 .epic>summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto 180px;align-items:center;gap:12px;padding:12px 0;min-height:48px}
 .epic>summary::before{grid-column:1}.epic-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -699,8 +711,8 @@ const taskItem = (t) => t.subtasks?.length
       <ul class="subtasks">${t.subtasks.map((x) => `<li class="${closedCls(x)}" data-tone="${TASK[x.status][1]}">${taskLine(x)}</li>`).join("")}</ul></details></li>`
   : `<li class="${closedCls(t)}" data-tone="${TASK[t.status][1]}">${taskLine(t)}</li>`;
 
-function epicsCard(list) {
-  if (!list.length) return "";
+function epicsCard(list, loose = []) {
+  if (!list.length && !loose.length) return "";
   const order = ["doing", "blocked", "todo", "done", "out"];
   const sorted = [...list].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
   const epic = (e) => {
@@ -713,7 +725,10 @@ function epicsCard(list) {
     </details>`;
   };
   const active = list.filter((e) => e.status !== "done" && e.status !== "out").length;
-  return `<section class="card"><div class="card-head"><h2>Epics</h2><span class="meta">${active} active · ${list.length} total</span></div>${sorted.map(epic).join("")}</section>`;
+  const looseOpen = loose.filter((t) => t.status !== "done" && t.status !== "out").length;
+  return `<section class="card"><div class="card-head"><h2>Work</h2><span class="meta">${list.length ? `${active} active ${active === 1 ? "epic" : "epics"}` : ""}${list.length && loose.length ? " · " : ""}${loose.length ? `${looseOpen} open ${looseOpen === 1 ? "task" : "tasks"} without epic` : ""}</span></div>
+    ${sorted.map(epic).join("")}
+    ${loose.length ? `<div class="loose"><h3>Tasks without an epic</h3><ul class="epic-tasks">${[...loose].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)).map(taskItem).join("")}</ul></div>` : ""}</section>`;
 }
 
 function renderProject(d) {
@@ -749,12 +764,12 @@ function renderProject(d) {
       <ul class="rows">${d.lint.map((w) => `<li>${w.line ? `<span class="meta num">line ${w.line}</span>` : ""}<span class="grow">${esc(w.msg)}</span></li>`).join("")}</ul></section>` : ""}${kpis}
     <div class="layout"><div class="stack">
       ${d.history.length || d.progress.length ? `<section class="card"><div class="card-head"><h2>Progress</h2>${d.report ? `<span class="meta">${esc(d.report.file)}</span>` : ""}</div>${d.history.length ? chart(d.history) : d.progress.map(meter).join("")}</section>` : ""}
-      ${epicsCard(d.epics)}
-      ${d.tasks.length || !d.epics.length ? table : ""}
+      ${epicsCard(d.epics, d.loose)}
+      ${d.tasks.length || (!d.epics.length && !d.loose.length) ? table : ""}
       ${d.report ? `<section class="card"><details><summary>Full report</summary><div class="prose">${md(d.report.text)}</div></details></section>` : ""}
     </div><aside class="stack">
       <section class="card"><div class="card-head"><h2>Sessions</h2></div>${d.sessions.length ? `<ul class="sessions">${d.sessions.map(sessionRow).join("")}</ul>` : `<p class="empty">No sessions recorded.</p>`}</section>
-      ${d.repos.length ? `<section class="card"><div class="card-head"><h2>Repositories</h2><span class="meta num">${d.repos.length}</span></div><ul class="rows">${d.repos.map((r) => `<li class="dep"><div class="dep-meta"><span class="strong">${esc(r.name)}</span>${r.branch === undefined ? badge([r.exists ? "No git" : "Missing", "muted"]) : r.dirty ? badge([`${r.dirty} changes`, "warning"]) : badge(["Clean", "success"])}</div>${r.branch !== undefined ? `<div class="dep-meta"><span class="meta ellipsis branch">${esc(r.branch)}</span><span class="meta num">${r.last ? ago(r.last.time) : "—"}</span></div>` : ""}</li>`).join("")}</ul></section>` : ""}
+      ${d.repos.length ? `<section class="card"><div class="card-head"><h2>Repositories</h2><span class="meta num">${d.repos.length}</span></div><ul class="rows">${d.repos.map((r) => `<li class="dep"><div class="dep-meta"><span class="strong">${esc(r.name)}</span>${r.branch === undefined ? badge([r.exists ? "No git" : "Missing", "muted"]) : r.dirty ? badge([`${r.dirty} ${r.dirty === 1 ? "change" : "changes"}`, "warning"]) : badge(["Clean", "success"])}</div>${r.branch !== undefined ? `<div class="dep-meta"><span class="meta ellipsis branch">${esc(r.branch)}</span><span class="meta num">${r.last ? ago(r.last.time) : "—"}</span></div>` : ""}</li>`).join("")}</ul></section>` : ""}
       <section class="card"><div class="card-head"><h2>Latest commits</h2></div>${commitRows(d.commits)}</section>
       <section class="card"><details><summary>Project note</summary><div class="prose">${md(d.note)}</div></details></section>
     </aside></div></div>`, { crumbs: [["/", "Projects"], [`/p/${enc(d.name)}`, d.name]] });

@@ -18,8 +18,26 @@ export function lintNote(name, text, indexNames = null) {
   if (!/^---\n(?:[\s\S]*?\n)?title:/.test(text)) warn(1, "missing front matter with a title");
   if (!/^- \*\*Path:\*\*/m.test(text)) warn(0, "missing '- **Path:**' field");
   const backlog = /^- \*\*Tasks:\*\*/m.test(text); // tasks tracked in the project's own backlog files
-  for (const t of ["Status", "Pending", "Sessions", ...(backlog ? [] : ["Epics"])]) if (!has(t)) warn(0, `missing section '## ${t}'`);
-  if (has("Tasks")) warn(sections.find((s) => s.title === "Tasks").line, "legacy '## Tasks' section: move work into '## Epics' (epic > task > subtask)");
+  for (const t of ["Status", "Pending", "Sessions"]) if (!has(t)) warn(0, `missing section '## ${t}'`);
+  if (!backlog && !has("Epics") && !has("Tasks")) warn(0, "no work tracked: add '## Epics' and/or '## Tasks'");
+  const ts = sections.find((s) => s.title === "Tasks");
+  if (ts) {
+    const end = (sections.find((s) => s.line > ts.line) || { line: lines.length + 1 }).line;
+    let hasTask = false;
+    for (let i = ts.line; i < end - 1; i++) {
+      const l = lines[i], n = i + 1;
+      if (!l.trim()) continue;
+      const m = l.match(CHECK);
+      if (!m) { warn(n, "'## Tasks' holds only checklist items (tasks without an epic); move prose to '## Details'"); continue; }
+      const [, indent, mark, title] = m;
+      if (!VALID.has(mark)) warn(n, `unknown marker '[${mark}]': use [ ] [~] [x] [!] [-]`);
+      if (indent.length === 0) hasTask = true;
+      else if (indent.length !== 2) warn(n, `indent subtasks by exactly 2 spaces (found ${indent.length})`);
+      else if (!hasTask) warn(n, "subtask without a parent task above it");
+      if (!title.trim()) warn(n, "empty task title");
+      if (l.length > MAX_LINE) warn(n, `task line is ${l.length} chars: keep it under ${MAX_LINE}, move detail to '## Details'`);
+    }
+  }
   if (indexNames && !indexNames.includes(name)) warn(0, "project is not listed in index.md");
 
   const ep = sections.find((s) => s.title === "Epics");

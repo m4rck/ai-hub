@@ -17,6 +17,8 @@ Update the note as soon as any of these milestones happens:
 Work is organised as **epic → task → subtask** (`## Epics` in the note). An epic is a big goal (e.g. "Web v2"),
 one `### <epic>` with an optional `- Goal:` line. Tasks are checklist items under it (e.g. "Auth redesign"), and a task's
 steps are subtasks indented two spaces under it. Markers: `- [ ]` to do, `- [~]` in progress, `- [x]` done, `- [!]` blocked, `- [-]` dropped.
+A task that belongs to no epic goes in `## Tasks` with the same checklist format (and subtasks). Only create an epic
+for a real collection of related tasks; never use an epic for a repo, an app or the project itself.
 Keep lines short (one line each); put long detail under `## Details`, not in the checklist.
 When you start, finish or block a task or subtask, update its checkbox. New piece of work = new task in the right epic (or a new epic).
 
