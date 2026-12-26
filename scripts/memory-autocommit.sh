@@ -7,7 +7,7 @@ cd "$MEM"
 [ -d .git ] || exit 0
 git add -A
 if ! git diff --cached --quiet; then
-  files="$(git diff --cached --name-only | sed 's#\.md$##' | paste -sd ', ' -)"
+  files="$(git diff --cached --name-only | sed 's#\.md$##' | paste -sd, - | sed 's/,/, /g')"
   git commit -q -m "memory: update ${files}"
 fi
 if git remote get-url origin >/dev/null 2>&1 && [ -n "$(git log '@{u}..' --oneline 2>/dev/null)" ]; then
