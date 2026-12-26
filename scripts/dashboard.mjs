@@ -108,7 +108,7 @@ function opencodeNoted(note) {
 }
 
 function sessionsFor(p, note, local = 2) {
-  const copilot = [...note.matchAll(/copilot --resume ([0-9a-f-]{20,})/g)].map((m) => copilotSession(m[1])).filter(Boolean);
+  const copilot = [...note.matchAll(/^(?!.*SUPERSEDED).*copilot --resume ([0-9a-f-]{20,})/gm)].map((m) => copilotSession(m[1])).filter(Boolean);
   const noted = opencodeNoted(note);
   const own = fs.existsSync(p.dir) ? opencodeSessions(p.dir, local).filter((s) => !noted.some((n) => n.id === s.id)) : [];
   return [...copilot, ...noted, ...own].sort((a, b) => b.updated - a.updated);
@@ -437,6 +437,18 @@ details>summary::before{content:"›";display:inline-block;transition:transform 
 dl.facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;margin:0}dl.facts dt{color:var(--fg-muted);font-size:13px;font-weight:500;padding-top:2px}dl.facts dd{margin:0;overflow-wrap:anywhere}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .alert{border-left:4px solid var(--warning)}
+.plist{padding:8px 0 0}.plist .card-head{padding:12px 20px 4px;margin:0}
+.prows{list-style:none;margin:0;padding:0}
+.prow{position:relative;display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(170px,1fr) minmax(160px,1fr) minmax(150px,1fr) minmax(110px,.8fr) auto;gap:16px;align-items:center;padding:14px 20px;border-top:1px solid var(--border)}
+.prow:hover{background:var(--surface-muted)}.prow>div{min-width:0}
+.stretch{font-weight:600;font-size:15px;text-decoration:none}.stretch::after{content:"";position:absolute;inset:0}
+.pr-name{display:flex;flex-direction:column;gap:2px}.pr-session{display:flex;align-items:center;gap:8px}
+.pr-progress{display:grid;grid-template-columns:1fr 44px;gap:4px 8px;align-items:center}.pr-progress .meta{grid-column:1/-1}
+.pr-counts{display:flex;flex-wrap:wrap;gap:4px 12px}.mini{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--fg-muted);white-space:nowrap}
+.mini i{width:8px;height:8px;border-radius:50%;background:var(--tone)}.mini b{color:var(--fg)}
+.warn{color:var(--warning)}.pr-actions{position:relative;z-index:1;justify-self:end}
+@media (max-width:1100px){.prow{grid-template-columns:1fr 1fr auto;grid-template-areas:"n s a" "p c r"}.pr-name{grid-area:n}.pr-session{grid-area:s}.pr-actions{grid-area:a}.pr-progress{grid-area:p}.pr-counts{grid-area:c}.pr-repo{grid-area:r}}
+@media (max-width:640px){.prow{grid-template-columns:1fr auto;grid-template-areas:"n a" "s s" "p p" "c c" "r r";gap:8px}}
 .rows li.dep{display:block}.dep a{font-weight:500;text-decoration:none}.dep a:hover{text-decoration:underline}.dep-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}.dep-meta .meta{min-width:0}
 .ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.strong{font-weight:600}
 .pcard{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);min-width:0}
@@ -523,35 +535,29 @@ function renderHome(projects) {
   const sum = (k) => projects.reduce((n, p) => n + (p.taskCounts[k] || 0), 0);
   const working = all.filter(({ s }) => s.state === "working").length;
 
-  const card = (p) => {
+  const live = (c) => ["done", "doing", "blocked", "todo"].reduce((n, k) => n + (c[k] || 0), 0);
+  const rank = { waiting: 0, working: 1, closed: 2 };
+  const sorted = [...projects].sort((x, y) => {
+    const a = x.sessions[0], b = y.sessions[0];
+    return (rank[a?.state] ?? 3) - (rank[b?.state] ?? 3) || (b?.updated || 0) - (a?.updated || 0);
+  });
+  const row = (p) => {
     const s = p.sessions[0];
-    const parity = p.progress.find((b) => b.label === "Parity");
-    const hasTasks = Object.keys(p.taskCounts).length > 0;
-    return `<article class="pcard">
-      <header class="pc-head">
-        <div class="pc-title"><h2><a href="/p/${enc(p.name)}">${esc(p.name)}</a></h2><p class="meta ellipsis" title="${esc(p.dir)}">${esc(p.dir.replace(os.homedir(), "~"))}</p></div>
-        ${s ? sessionBadge(s.state) : badge(["No session", "muted"])}
-      </header>
-      <div class="pc-hero">
-        ${donut(p.taskCounts)}
-        <div class="pc-stats">
-          ${hasTasks ? statusBar(p.taskCounts) : `<p class="empty">This project declares no tasks.</p>`}
-          ${parity ? meter(parity) : ""}
-        </div>
-      </div>
-      <section class="pc-block">
-        <h3>Last session</h3>
-        ${s ? `<div class="pc-session"><div class="grow"><div class="strong ellipsis">${esc(s.title)}</div><div class="meta">${esc(s.tool)} · ${ago(s.updated)}</div></div>${copyBtn(s.resume, "Resume")}</div>` : `<p class="empty">No sessions recorded.</p>`}
-      </section>
-      <section class="pc-block">
-        <h3>Pending</h3>
-        ${p.pending.length ? `<ul class="pending">${p.pending.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="empty">Nothing pending.</p>`}
-      </section>
-      <footer class="pc-foot">
-        <span class="meta">${p.repos.length ? `${p.repos.length} repos · ${p.repos.filter((r) => r.dirty).length ? `${p.repos.filter((r) => r.dirty).length} with uncommitted changes` : "no changes"}` : p.git ? `<span class="branch">${esc(p.git.branch)}</span> · ${p.git.dirty ? `${p.git.dirty} uncommitted changes` : "no changes"}` : p.exists ? "No git" : "Folder not found"}</span>
-        <a class="btn sm primary" href="/p/${enc(p.name)}">View project</a>
-      </footer>
-    </article>`;
+    const c = p.taskCounts, n = live(c);
+    const done = n ? 100 * (c.done || 0) / n : null;
+    const parity = p.progress.find((x) => x.label === "Parity");
+    const where = p.repos.length ? `${p.repos.length} repos` : p.git ? p.git.branch : p.exists ? "no git" : "folder not found";
+    const dirty = p.repos.length ? p.repos.filter((r) => r.dirty).length : p.git?.dirty || 0;
+    return `<li class="prow">
+      <div class="pr-name"><a class="stretch" href="/p/${enc(p.name)}">${esc(p.name)}</a>
+        <span class="meta ellipsis" title="${esc(p.status)}">${esc(p.status)}</span></div>
+      <div class="pr-session">${s ? `${sessionBadge(s.state)}<span class="meta ellipsis">${esc(s.tool)} · ${ago(s.updated)}</span>` : badge(["No session", "muted"])}</div>
+      <div class="pr-progress">${done === null ? `<span class="meta">No tasks tracked</span>` : `<div class="track"><i style="width:${done}%"></i></div><b class="num">${Math.floor(done)}%</b>`}
+        ${parity ? `<span class="meta num">parity ${pct(parity.pct)}</span>` : ""}</div>
+      <div class="pr-counts">${n ? ["doing", "blocked", "todo"].filter((k) => c[k]).map((k) => `<span class="mini" data-tone="${TASK[k][1]}" title="${TASK[k][0]}"><i></i><b class="num">${c[k]}</b> ${TASK[k][0].toLowerCase()}</span>`).join("") : ""}</div>
+      <div class="pr-repo meta">${esc(where)}${dirty ? ` · <span class="warn">${dirty} uncommitted</span>` : ""}</div>
+      <div class="pr-actions">${s ? copyBtn(s.resume, "Resume").replace('class="btn"', 'class="btn sm"') : ""}</div>
+    </li>`;
   };
 
   return page("Projects", `
@@ -563,7 +569,8 @@ function renderHome(projects) {
       <div class="kpi"><span class="meta">Blocked</span><b>${sum("blocked")}</b><span class="meta">need a decision</span></div>
     </section>
     ${alerts.length ? `<section class="card alert"><div class="card-head"><h2>Waiting for you</h2></div><ul class="rows">${alerts.map(({ p, s }) => `<li><a href="/p/${enc(p.name)}">${esc(p.name)}</a><span class="grow">«${esc(s.title)}»</span><span class="meta">stopped ${ago(s.updated)}</span></li>`).join("")}</ul></section>` : ""}
-    <div class="projects">${projects.map(card).join("") || `<p class="empty">No projects in memory/index.md.</p>`}</div>
+    <section class="card plist"><div class="card-head"><h2>Projects</h2><span class="meta">${projects.length} · active first</span></div>
+      ${sorted.length ? `<ul class="prows">${sorted.map(row).join("")}</ul>` : `<p class="empty">No projects in memory/index.md.</p>`}</section>
     <section class="card"><div class="card-head"><h2>Recent activity</h2></div>
       ${all.length ? `<ol class="timeline">${all.slice(0, 8).map(({ p, s }) => `<li data-tone="${SESSION[s.state][1]}"><i></i><span class="meta num t">${ago(s.updated)}</span><a href="/p/${enc(p.name)}">${esc(p.name)}</a><span class="grow muted ellipsis">${esc(s.tool)} · ${esc(s.title)}</span></li>`).join("")}</ol>` : `<p class="empty">No activity.</p>`}
     </section>`, { crumbs: [["/", "Projects"]] });
