@@ -31,6 +31,6 @@ Habla con una sesión de OpenCode:
 - "Abre una tarea en X para Y" → crea worktree/sesión y lo registra.
 - Al terminar, el agente actualiza la nota del proyecto. Haz commit de `memory/`.
 
-## Futuro
+## Dashboard
 
-Dashboard HTML estático generado a partir de `memory/` y `sessions.sh`.
+Panel de solo lectura: `node scripts/dashboard.mjs` → http://localhost:4747 (JSON en `/api`).
