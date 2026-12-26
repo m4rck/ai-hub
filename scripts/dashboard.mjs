@@ -376,10 +376,17 @@ a{color:inherit;text-underline-offset:3px}a:hover{text-decoration-thickness:2px}
 .topbar-in,.page{max-width:1280px;margin:0 auto;padding:0 32px}
 .topbar-in{display:flex;align-items:center;gap:16px;height:56px}
 .brand{font-weight:700;font-size:16px;text-decoration:none;white-space:nowrap}
-.crumbs{display:flex;gap:4px;align-items:center;min-width:0;overflow:hidden}
-.crumbs a{padding:6px 12px;border-radius:var(--pill);text-decoration:none;color:var(--fg-muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.crumbs a:hover{background:var(--surface-muted);color:var(--fg)}.crumbs a[aria-current]{color:var(--fg);background:var(--surface-muted)}
+
+
+
 .stamp{margin-left:auto;color:var(--fg-muted);font-size:13px;white-space:nowrap}
+.crumbs{min-width:0;overflow:hidden;padding-left:16px;border-left:1px solid var(--border)}
+.crumbs ol{display:flex;align-items:center;gap:4px;list-style:none;margin:0;padding:0;min-width:0}
+.crumbs li{display:flex;align-items:center;gap:4px;min-width:0}
+.crumbs a,.crumbs span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.crumbs a{color:var(--fg-muted);text-decoration:none;padding:4px 2px}.crumbs a:hover{color:var(--fg);text-decoration:underline}
+.crumbs span[aria-current]{color:var(--fg);font-weight:600}
+.sep{width:16px;height:16px;flex:none;fill:none;stroke:var(--fg-muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .page{padding-top:24px;padding-bottom:48px}
 .page>*+*{margin-top:24px}.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px}
 .page-head h1{margin:0;font-size:24px;line-height:32px;font-weight:700}
@@ -448,7 +455,7 @@ dl.facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;ma
 .mini i{width:8px;height:8px;border-radius:50%;background:var(--tone)}.mini b{color:var(--fg)}
 .warn{color:var(--warning)}.pr-actions{position:relative;z-index:1;justify-self:end}
 @media (max-width:1100px){.prow{grid-template-columns:1fr 1fr auto;grid-template-areas:"n s a" "p c r"}.pr-name{grid-area:n}.pr-session{grid-area:s}.pr-actions{grid-area:a}.pr-progress{grid-area:p}.pr-counts{grid-area:c}.pr-repo{grid-area:r}}
-@media (max-width:640px){.prow{grid-template-columns:1fr auto;grid-template-areas:"n a" "s s" "p p" "c c" "r r";gap:8px}}
+@media (max-width:640px){.crumbs li{display:none}.crumbs li:nth-last-child(2){display:flex}.crumbs li:nth-last-child(2) .sep{display:none}.crumbs li:nth-last-child(2) a{color:var(--fg)}.crumbs li:nth-last-child(2) a::before{content:"‹ Back to "}.prow{grid-template-columns:1fr auto;grid-template-areas:"n a" "s s" "p p" "c c" "r r";gap:8px}}
 .rows li.dep{display:block}.dep a{font-weight:500;text-decoration:none}.dep a:hover{text-decoration:underline}.dep-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}.dep-meta .meta{min-width:0}
 .ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.strong{font-weight:600}
 .pcard{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);min-width:0}
@@ -498,7 +505,9 @@ function page(title, body, { crumbs = [], refresh = 60 } = {}) {
 <title>${esc(title)} · AI Projects</title><link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin><style>${CSS}</style></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><div class="topbar-in"><a class="brand" href="/">AI Projects</a>
-<nav class="crumbs" aria-label="Breadcrumb">${crumbs.map(([h, t], i) => `<a href="${h}"${i === crumbs.length - 1 ? ' aria-current="page"' : ""}>${esc(t)}</a>`).join("")}</nav>
+${crumbs.length > 1 ? `<nav class="crumbs" aria-label="Breadcrumb"><ol>${crumbs.map(([h, t], i) => i === crumbs.length - 1
+  ? `<li><span aria-current="page">${esc(t)}</span></li>`
+  : `<li><a href="${h}">${esc(t)}</a><svg class="sep" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></li>`).join("")}</ol></nav>` : ""}
 <span class="stamp">Updated ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span></div></header>
 <main id="main" class="page">${body}</main><script>${SCRIPT}</script></body></html>`;
 }
