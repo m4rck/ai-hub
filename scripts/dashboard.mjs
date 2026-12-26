@@ -83,8 +83,17 @@ function copilotSession(id) {
   };
 }
 
+const OC_LIST = new Map();
+function opencodeList(dir) {
+  const hit = OC_LIST.get(dir);
+  if (hit && Date.now() - hit.at < 10_000) return hit.out;
+  const out = run("opencode", ["session", "list", "--format", "json", "-n", "50"], dir);
+  OC_LIST.set(dir, { out, at: Date.now() });
+  return out;
+}
+
 function opencodeSessions(dir, n = 2) {
-  const out = run("opencode", ["session", "list", "--format", "json", "-n", String(n)], dir);
+  const out = JSON.stringify(JSON.parse(opencodeList(dir) || "[]").slice(0, n));
   try {
     return JSON.parse(out || "[]").map((s) => ({
       tool: "OpenCode", id: s.id, title: s.title, updated: s.updated,
@@ -99,7 +108,7 @@ function opencodeNoted(note) {
   for (const m of note.matchAll(/cd (\S+) && opencode -s (ses_\w+)/g)) {
     const [, dir, id] = m;
     let list = [];
-    try { list = JSON.parse(run("opencode", ["session", "list", "--format", "json", "-n", "50"], home(dir)) || "[]"); } catch {}
+    try { list = JSON.parse(opencodeList(home(dir)) || "[]"); } catch {}
     const s = list.find((x) => x.id === id);
     if (s) out.push({ tool: "OpenCode", id, title: s.title, updated: s.updated,
       state: Date.now() - s.updated < WORKING_MS ? "working" : "closed", last: "", resume: `cd ${dir} && opencode -s ${id}` });
@@ -163,11 +172,12 @@ function tasks(p, note) {
   return out;
 }
 
-function gitInfo(dir) {
+function gitInfo(dir, { worktrees: wt = true } = {}) {
   if (!fs.existsSync(path.join(dir, ".git"))) return null;
-  const branch = run("git", ["branch", "--show-current"], dir);
-  const dirty = run("git", ["status", "--porcelain"], dir).split("\n").filter(Boolean).length;
-  const worktrees = run("git", ["worktree", "list", "--porcelain"], dir).split("\n").filter((l) => l.startsWith("worktree ")).length - 1;
+  const lines = run("git", ["status", "--porcelain", "--branch"], dir).split("\n").filter(Boolean);
+  const branch = (lines[0] || "").replace(/^## /, "").replace(/\.\.\..*$/, "").replace(/^No commits yet on /, "");
+  const dirty = lines.length - 1;
+  const worktrees = wt ? run("git", ["worktree", "list", "--porcelain"], dir).split("\n").filter((l) => l.startsWith("worktree ")).length - 1 : 0;
   return { branch, dirty, worktrees: Math.max(0, worktrees) };
 }
 
@@ -182,7 +192,7 @@ function repos(p, note) {
   if (!m) return [];
   return m[1].split(",").map((x) => x.trim().replace(/`/g, "")).filter(Boolean).map((name) => {
     const dir = path.join(p.dir, name);
-    const g = gitInfo(dir);
+    const g = gitInfo(dir, { worktrees: false });
     const last = g ? commits(dir, [], 1)[0] : null;
     return { name, dir, exists: fs.existsSync(dir), ...(g || {}), last };
   });
@@ -220,6 +230,22 @@ function epics(note) {
     const st = field("Status").toLowerCase();
     return { name: head.trim(), status: MARK[st] || (TASK[st] ? st : derived), goal: field("Goal"), tasks: items, counts: c };
   });
+}
+
+// Stale-while-revalidate cache: answer from the last result and recompute after the response is sent,
+// so git/opencode/copilot reads (≈1.5 s for several repos) never block a page view. First hit computes inline.
+const CACHE = new Map();
+const FRESH_MS = 15_000;
+function cached(key, fn) {
+  const hit = CACHE.get(key);
+  if (hit && Date.now() - hit.at < FRESH_MS) return hit.value;
+  if (hit) {
+    if (!hit.refreshing) { hit.refreshing = true; setImmediate(() => { try { CACHE.set(key, { value: fn(), at: Date.now() }); } catch { hit.refreshing = false; } }); }
+    return hit.value;
+  }
+  const value = fn();
+  CACHE.set(key, { value, at: Date.now() });
+  return value;
 }
 
 // ---------- model ----------
@@ -770,15 +796,15 @@ http.createServer((req, res) => {
     const api = parts[0] === "api";
     if (api) parts.shift();
     if (!parts.length) {
-      const data = readIndex().map(summary);
+      const data = cached("home", () => readIndex().map(summary));
       return api ? json(data) : html(renderHome(data));
     }
     if (parts[0] !== "p" || !parts[1]) return notFound();
     const p = findProject(parts[1]);
     if (!p) return notFound();
-    if (parts.length === 2) { const d = withCommits(detail(p)); return api ? json(d) : html(renderProject(d)); }
+    if (parts.length === 2) { const d = cached(`p:${p.name}`, () => withCommits(detail(p))); return api ? json(d) : html(renderProject(d)); }
     if (parts[2] === "t" && parts[3]) {
-      const t = taskDetail(p, parts[3]);
+      const t = cached(`t:${p.name}:${parts[3]}`, () => taskDetail(p, parts[3]));
       if (!t) return notFound();
       return api ? json(t) : html(renderTask(p, t));
     }
@@ -786,4 +812,8 @@ http.createServer((req, res) => {
   } catch (e) {
     send(500, "text/plain; charset=utf-8", String(e.stack || e));
   }
-}).listen(PORT, "127.0.0.1", () => console.log(`Dashboard at http://localhost:${PORT}`));
+}).listen(PORT, "127.0.0.1", () => {
+  setImmediate(() => cached("home", () => readIndex().map(summary)));
+  setInterval(() => cached("home", () => readIndex().map(summary)), 60_000);
+  console.log(`Dashboard at http://localhost:${PORT}`);
+});
