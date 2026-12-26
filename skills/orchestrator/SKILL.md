@@ -7,7 +7,8 @@ description: Orchestrator for AI projects and sessions. Use it when the user ask
 
 Source of truth: Basic Memory, project `ai-hub`.
 - `index` (`index.md`): table with every project (name, path, status).
-- `projects/<name>`: one note per project (path, repo, stack, commands, Status, Pending, Decisions, Sessions).
+- `projects/<name>`: one note per project (path, repo, stack, commands, Status, Epics, Pending, Decisions, Sessions).
+- A project groups its work in **Epics**: `### <epic>` under `## Epics`, each with a checklist of tasks (`[ ]` todo, `[~]` doing, `[x]` done, `[!]` blocked, `[-]` dropped).
 
 ## Operations
 
@@ -34,6 +35,9 @@ Search memory (`bm_search`) before searching the disk. If you find it on disk an
   `cd <path> && opencode run --title "<title>" -w <name> "<instruction>"` in the background.
 - Delegated: use a subagent with the full context of the project note.
 - Record in the note: session/worktree created, branch and goal.
+
+### New task or epic
+Add the task as a checklist line under the right epic (create the epic if none fits). Mark it `[~]` when work starts.
 
 ### Close or pause
 Update the note: **Status** (date + summary), **Pending**, **Decisions**, and the session id under **Sessions**.

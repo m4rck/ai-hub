@@ -14,6 +14,11 @@ Update the note as soon as any of these milestones happens:
 - a blocker or something left pending;
 - a new or resumed session (id and resume command under **Sessions**).
 
+Work is organised in **Epics** (`## Epics` in the note): one `### <epic>` per goal, with an optional
+`- Goal:` line and a checklist of tasks: `- [ ]` to do, `- [~]` in progress, `- [x]` done, `- [!]` blocked, `- [-]` dropped.
+Keep task lines short (one line each); put long detail under `## Details`, not in the checklist.
+When you start, finish or block a task, update its checkbox. New piece of work = new task in the right epic (or a new epic).
+
 What to update: **Status** (date YYYY-MM-DD + one line), **Pending**, **Decisions**, **Sessions**,
 and the Status column of `index` if it changes. Keep notes short, write them in English, no secrets.
 

@@ -193,6 +193,27 @@ function repoCommits(rs, n = 15) {
     .sort((a, b) => b.time - a.time).slice(0, n);
 }
 
+// Epics in the note:
+//   ## Epics
+//   ### <name>
+//   - Status: doing            (optional; otherwise derived from its tasks)
+//   - Goal: <one line>         (optional)
+//   - [ ] task  [~] doing  [x] done  [!] blocked  [-] dropped
+const MARK = { " ": "todo", "~": "doing", "x": "done", "X": "done", "!": "blocked", "-": "out" };
+function epics(note) {
+  const m = note.match(/^## Epics\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/m);
+  if (!m) return [];
+  return m[1].split(/^### /m).slice(1).map((block) => {
+    const [head, ...lines] = block.split("\n");
+    const field = (k) => (lines.find((l) => new RegExp(`^- ${k}:`, "i").test(l)) || "").replace(/^- \w+:\s*/i, "").trim();
+    const items = lines.map((l) => l.match(/^\s*- \[([ ~xX!-])\]\s*(.+)$/)).filter(Boolean).map(([, k, title]) => ({ title: title.trim(), status: MARK[k] }));
+    const c = countBy(items, "status");
+    const derived = !items.length ? "todo" : c.blocked ? "blocked" : c.doing ? "doing" : items.every((t) => t.status === "done" || t.status === "out") ? "done" : c.done ? "doing" : "todo";
+    const st = field("Status").toLowerCase();
+    return { name: head.trim(), status: MARK[st] || (TASK[st] ? st : derived), goal: field("Goal"), tasks: items, counts: c };
+  });
+}
+
 // ---------- model ----------
 
 function findProject(name) { return readIndex().find((p) => p.name === name); }
@@ -202,11 +223,12 @@ function summary(p) {
   const exists = fs.existsSync(p.dir);
   const status = exists ? statusFile(p, note) : "";
   const ts = exists ? tasks(p, note) : [];
+  const ep = epics(note);
   return {
-    ...p, exists,
+    ...p, exists, epics: ep.map(({ name, status }) => ({ name, status })),
     pending: section(note, "Pending").slice(0, 3),
     progress: progress(status),
-    taskCounts: countBy(ts, "status"),
+    taskCounts: countBy(ts.length ? ts : ep.flatMap((e) => e.tasks), "status"),
     git: exists ? gitInfo(p.dir) : null,
     repos: exists ? repos(p, note) : [],
     sessions: sessionsFor(p, note),
@@ -219,7 +241,7 @@ function detail(p) {
   const status = exists ? statusFile(p, note) : "";
   const ts = exists ? tasks(p, note) : [];
   return {
-    ...p, exists, note,
+    ...p, exists, note, epics: epics(note),
     progress: progress(status),
     history: history(status),
     report: status ? { file: path.relative(p.dir, status), text: fs.readFileSync(status, "utf8") } : null,
@@ -448,7 +470,15 @@ dl.facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;ma
 .collapse:hover{background:var(--surface-muted);color:var(--fg)}.collapse svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--fast) var(--ease)}
 .card-head .meta+.collapse{margin-left:8px}.card-head h2+.collapse{margin-left:auto}.card-head h2+.meta{margin-left:auto}
 .collapsed .collapse svg{transform:rotate(-90deg)}.collapsed>:not(.card-head){display:none}.collapsed>.card-head{margin-bottom:0}
-.more-btn{margin-top:12px}main [hidden]{display:none!important}
+.more-btn{margin-top:12px}
+.epic{border-top:1px solid var(--border)}.epic:first-of-type{border-top:0}
+.epic>summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto 180px;align-items:center;gap:12px;padding:12px 0;min-height:48px}
+.epic>summary::before{grid-column:1}.epic-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.epic-prog{display:grid;grid-template-columns:1fr 48px;gap:8px;align-items:center}.epic-prog .track{display:block}
+.epic-goal{margin:-4px 0 8px 24px}.epic-tasks{list-style:none;margin:0 0 12px 24px;padding:0}
+.epic-tasks li{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px}.epic-tasks li i{width:8px;height:8px;border-radius:50%;background:var(--tone);flex:none}
+.epic-tasks li.closed .grow{color:var(--fg-muted)}
+@media (max-width:640px){.epic>summary{grid-template-columns:auto minmax(0,1fr) auto}.epic-prog{grid-column:2/-1}}main [hidden]{display:none!important}
 .plist{padding:8px 0 0}.plist .card-head{padding:12px 20px 4px;margin:0}
 .prows{list-style:none;margin:0;padding:0}
 .prow{position:relative;display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(170px,1fr) minmax(160px,1fr) minmax(150px,1fr) minmax(110px,.8fr) auto;gap:16px;align-items:center;padding:14px 20px;border-top:1px solid var(--border)}
@@ -590,7 +620,7 @@ function renderHome(projects) {
       <div class="pr-session">${s ? `${sessionBadge(s.state)}<span class="meta ellipsis">${esc(s.tool)} · ${ago(s.updated)}</span>` : badge(["No session", "muted"])}</div>
       <div class="pr-progress">${done === null ? `<span class="meta">No tasks tracked</span>` : `<div class="track"><i style="width:${done}%"></i></div><b class="num">${Math.floor(done)}%</b>`}
         ${parity ? `<span class="meta num">parity ${pct(parity.pct)}</span>` : ""}</div>
-      <div class="pr-counts">${n ? ["doing", "blocked", "todo"].filter((k) => c[k]).map((k) => `<span class="mini" data-tone="${TASK[k][1]}" title="${TASK[k][0]}"><i></i><b class="num">${c[k]}</b> ${TASK[k][0].toLowerCase()}</span>`).join("") : ""}</div>
+      <div class="pr-counts">${p.epics.length ? `<span class="mini" data-tone="info"><b class="num">${p.epics.filter((e) => e.status !== "done" && e.status !== "out").length}</b> active epics</span>` : ""}${n ? ["doing", "blocked", "todo"].filter((k) => c[k]).map((k) => `<span class="mini" data-tone="${TASK[k][1]}" title="${TASK[k][0]}"><i></i><b class="num">${c[k]}</b> ${TASK[k][0].toLowerCase()}</span>`).join("") : ""}</div>
       <div class="pr-repo meta">${esc(where)}${dirty ? ` · <span class="warn">${dirty} uncommitted</span>` : ""}</div>
       <div class="pr-actions">${s ? copyBtn(s.resume, "Resume").replace('class="btn"', 'class="btn sm"') : ""}</div>
     </li>`;
@@ -610,6 +640,23 @@ function renderHome(projects) {
     <section class="card"><div class="card-head"><h2>Recent activity</h2></div>
       ${all.length ? `<ol class="timeline">${all.slice(0, 8).map(({ p, s }) => `<li data-tone="${SESSION[s.state][1]}"><i></i><span class="meta num t">${ago(s.updated)}</span><a href="/p/${enc(p.name)}">${esc(p.name)}</a><span class="grow muted ellipsis">${esc(s.tool)} · ${esc(s.title)}</span></li>`).join("")}</ol>` : `<p class="empty">No activity.</p>`}
     </section>`, { crumbs: [["/", "Projects"]] });
+}
+
+function epicsCard(list) {
+  if (!list.length) return "";
+  const order = ["doing", "blocked", "todo", "done", "out"];
+  const sorted = [...list].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+  const epic = (e) => {
+    const live = e.tasks.filter((t) => t.status !== "out").length, done = e.counts.done || 0;
+    return `<details class="epic"${e.status === "done" || e.status === "out" ? "" : " open"}>
+      <summary><span class="epic-name">${esc(e.name)}</span>${taskBadge(e.status)}
+        <span class="epic-prog">${live ? `<span class="track"><i style="width:${100 * done / live}%"></i></span><span class="meta num">${done}/${live}</span>` : `<span class="meta">no tasks</span>`}</span></summary>
+      ${e.goal ? `<p class="meta epic-goal">${esc(e.goal)}</p>` : ""}
+      ${e.tasks.length ? `<ul class="epic-tasks">${e.tasks.map((t) => `<li data-tone="${TASK[t.status][1]}"${t.status === "done" || t.status === "out" ? ' class="closed"' : ""}><i></i><span class="grow">${esc(t.title)}</span><span class="meta">${TASK[t.status][0]}</span></li>`).join("")}</ul>` : ""}
+    </details>`;
+  };
+  const active = list.filter((e) => e.status !== "done" && e.status !== "out").length;
+  return `<section class="card"><div class="card-head"><h2>Epics</h2><span class="meta">${active} active · ${list.length} total</span></div>${sorted.map(epic).join("")}</section>`;
 }
 
 function renderProject(d) {
@@ -643,7 +690,8 @@ function renderProject(d) {
     <div class="stack">${kpis}
     <div class="layout"><div class="stack">
       ${d.history.length || d.progress.length ? `<section class="card"><div class="card-head"><h2>Progress</h2>${d.report ? `<span class="meta">${esc(d.report.file)}</span>` : ""}</div>${d.history.length ? chart(d.history) : d.progress.map(meter).join("")}</section>` : ""}
-      ${table}
+      ${epicsCard(d.epics)}
+      ${d.tasks.length || !d.epics.length ? table : ""}
       ${d.report ? `<section class="card"><details><summary>Full report</summary><div class="prose">${md(d.report.text)}</div></details></section>` : ""}
     </div><aside class="stack">
       <section class="card"><div class="card-head"><h2>Sessions</h2></div>${d.sessions.length ? `<ul class="sessions">${d.sessions.map(sessionRow).join("")}</ul>` : `<p class="empty">No sessions recorded.</p>`}</section>

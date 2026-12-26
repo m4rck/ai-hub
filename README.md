@@ -41,6 +41,20 @@ A project note can declare where the dashboard reads its data:
 - **Repos:** web, web-v2, mobile   # multi-repo project: folders under Path
 ```
 
+Work inside a project is grouped in epics (in the note):
+
+```md
+## Epics
+
+### Auth redesign
+- Goal: modern login, phone first
+- [x] Mockups and design choice
+- [~] User review of the implementation
+- [ ] Push and open PR
+```
+
+Markers: `[ ]` to do, `[~]` in progress, `[x]` done, `[!]` blocked, `[-]` dropped.
+
 ## Dashboard
 
 Read-only dashboard: `node scripts/dashboard.mjs` → http://localhost:4747 (JSON under `/api`).
