@@ -46,12 +46,17 @@ Work inside a project is grouped in epics (in the note):
 ```md
 ## Epics
 
-### Auth redesign
-- Goal: modern login, phone first
-- [x] Mockups and design choice
-- [~] User review of the implementation
-- [ ] Push and open PR
+### Web v2
+- Goal: rebuild the web portal and launch it
+- [x] Parity slices S1-S11
+- [~] Auth redesign
+  - [x] Mockups and design choice
+  - [~] User review of the implementation
+  - [ ] Push and open PR
+- [ ] Launch
 ```
+
+Hierarchy: epic (`###`) → task (checklist item) → subtask (indented checklist item).
 
 Markers: `[ ]` to do, `[~]` in progress, `[x]` done, `[!]` blocked, `[-]` dropped.
 

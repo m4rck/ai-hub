@@ -8,7 +8,7 @@ description: Orchestrator for AI projects and sessions. Use it when the user ask
 Source of truth: Basic Memory, project `ai-hub`.
 - `index` (`index.md`): table with every project (name, path, status).
 - `projects/<name>`: one note per project (path, repo, stack, commands, Status, Epics, Pending, Decisions, Sessions).
-- A project groups its work in **Epics**: `### <epic>` under `## Epics`, each with a checklist of tasks (`[ ]` todo, `[~]` doing, `[x]` done, `[!]` blocked, `[-]` dropped).
+- A project groups its work as **epic → task → subtask**: `### <epic>` under `## Epics`, tasks as checklist items, subtasks indented two spaces under their task (`[ ]` todo, `[~]` doing, `[x]` done, `[!]` blocked, `[-]` dropped).
 
 ## Operations
 

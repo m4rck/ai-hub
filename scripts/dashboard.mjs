@@ -199,6 +199,7 @@ function repoCommits(rs, n = 15) {
 //   - Status: doing            (optional; otherwise derived from its tasks)
 //   - Goal: <one line>         (optional)
 //   - [ ] task  [~] doing  [x] done  [!] blocked  [-] dropped
+//     - [ ] subtask           (indented under its task; same markers)
 const MARK = { " ": "todo", "~": "doing", "x": "done", "X": "done", "!": "blocked", "-": "out" };
 function epics(note) {
   const m = note.match(/^## Epics\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/m);
@@ -206,7 +207,14 @@ function epics(note) {
   return m[1].split(/^### /m).slice(1).map((block) => {
     const [head, ...lines] = block.split("\n");
     const field = (k) => (lines.find((l) => new RegExp(`^- ${k}:`, "i").test(l)) || "").replace(/^- \w+:\s*/i, "").trim();
-    const items = lines.map((l) => l.match(/^\s*- \[([ ~xX!-])\]\s*(.+)$/)).filter(Boolean).map(([, k, title]) => ({ title: title.trim(), status: MARK[k] }));
+    const items = [];
+    for (const l of lines) {
+      const m = l.match(/^(\s*)- \[([ ~xX!-])\]\s*(.+)$/);
+      if (!m) continue;
+      const item = { title: m[3].trim(), status: MARK[m[2]], subtasks: [] };
+      if (m[1].length >= 2 && items.length) items.at(-1).subtasks.push(item);
+      else items.push(item);
+    }
     const c = countBy(items, "status");
     const derived = !items.length ? "todo" : c.blocked ? "blocked" : c.doing ? "doing" : items.every((t) => t.status === "done" || t.status === "out") ? "done" : c.done ? "doing" : "todo";
     const st = field("Status").toLowerCase();
@@ -477,7 +485,13 @@ dl.facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;ma
 .epic-prog{display:grid;grid-template-columns:1fr 48px;gap:8px;align-items:center}.epic-prog .track{display:block}
 .epic-goal{margin:-4px 0 8px 24px}.epic-tasks{list-style:none;margin:0 0 12px 24px;padding:0}
 .epic-tasks li{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px}.epic-tasks li i{width:8px;height:8px;border-radius:50%;background:var(--tone);flex:none}
-.epic-tasks li.closed .grow{color:var(--fg-muted)}
+.epic-tasks li.closed>.grow,.epic-tasks li.closed>details>summary>.grow{color:var(--fg-muted)}
+.epic-tasks li.has-sub{display:block;padding:0}.epic-tasks li.has-sub>details>summary{display:flex;align-items:center;gap:10px;padding:6px 0;list-style:none;cursor:pointer;min-height:32px}
+.epic-tasks li.has-sub>details>summary::before{display:none}.epic-tasks li.has-sub>details>summary>.grow{font-weight:500}
+.epic-tasks li.has-sub>details>summary::after{content:"›";color:var(--fg-muted);transition:transform var(--fast) var(--ease)}.epic-tasks li.has-sub>details[open]>summary::after{transform:rotate(90deg)}
+.epic-tasks .st{min-width:76px;text-align:right}
+.subtasks{list-style:none;margin:0 0 6px 18px;padding:0 0 0 12px;border-left:1px solid var(--border)}.subtasks li{font-size:13px;padding:4px 0}
+.epic-tasks li i,.subtasks li i{background:var(--tone)}
 @media (max-width:640px){.epic>summary{grid-template-columns:auto minmax(0,1fr) auto}.epic-prog{grid-column:2/-1}}main [hidden]{display:none!important}
 .plist{padding:8px 0 0}.plist .card-head{padding:12px 20px 4px;margin:0}
 .prows{list-style:none;margin:0;padding:0}
@@ -642,6 +656,13 @@ function renderHome(projects) {
     </section>`, { crumbs: [["/", "Projects"]] });
 }
 
+const taskLine = (t) => `<i></i><span class="grow">${esc(t.title)}</span>${t.subtasks?.length ? `<span class="meta num">${t.subtasks.filter((x) => x.status === "done").length}/${t.subtasks.filter((x) => x.status !== "out").length}</span>` : ""}<span class="meta st">${TASK[t.status][0]}</span>`;
+const closedCls = (t) => (t.status === "done" || t.status === "out" ? " closed" : "");
+const taskItem = (t) => t.subtasks?.length
+  ? `<li class="has-sub${closedCls(t)}" data-tone="${TASK[t.status][1]}"><details${t.status === "doing" || t.status === "blocked" ? " open" : ""}><summary>${taskLine(t)}</summary>
+      <ul class="subtasks">${t.subtasks.map((x) => `<li class="${closedCls(x)}" data-tone="${TASK[x.status][1]}">${taskLine(x)}</li>`).join("")}</ul></details></li>`
+  : `<li class="${closedCls(t)}" data-tone="${TASK[t.status][1]}">${taskLine(t)}</li>`;
+
 function epicsCard(list) {
   if (!list.length) return "";
   const order = ["doing", "blocked", "todo", "done", "out"];
@@ -652,7 +673,7 @@ function epicsCard(list) {
       <summary><span class="epic-name">${esc(e.name)}</span>${taskBadge(e.status)}
         <span class="epic-prog">${live ? `<span class="track"><i style="width:${100 * done / live}%"></i></span><span class="meta num">${done}/${live}</span>` : `<span class="meta">no tasks</span>`}</span></summary>
       ${e.goal ? `<p class="meta epic-goal">${esc(e.goal)}</p>` : ""}
-      ${e.tasks.length ? `<ul class="epic-tasks">${e.tasks.map((t) => `<li data-tone="${TASK[t.status][1]}"${t.status === "done" || t.status === "out" ? ' class="closed"' : ""}><i></i><span class="grow">${esc(t.title)}</span><span class="meta">${TASK[t.status][0]}</span></li>`).join("")}</ul>` : ""}
+      ${e.tasks.length ? `<ul class="epic-tasks">${e.tasks.map(taskItem).join("")}</ul>` : ""}
     </details>`;
   };
   const active = list.filter((e) => e.status !== "done" && e.status !== "out").length;
