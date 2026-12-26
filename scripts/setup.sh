@@ -33,4 +33,7 @@ ln -sfn "$ROOT/skills/orchestrator" "$HOME/.config/opencode/skills/orchestrator"
 echo "==> Instrucciones globales (enlaces)"
 ln -sf "$ROOT/instructions/AGENTS.md" "$HOME/.config/opencode/AGENTS.md"
 ln -sf "$ROOT/instructions/AGENTS.md" "$HOME/.copilot/copilot-instructions.md"
+echo "==> Autocommit de la memoria"
+"$ROOT/scripts/install-autocommit.sh"
+
 echo "Listo. Prueba: ./scripts/sessions.sh"

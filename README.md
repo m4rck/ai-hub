@@ -1,4 +1,4 @@
-# AI Workspace Hub
+# ai-hub
 
 Centraliza proyectos, tareas y contexto de IA entre OpenCode, Copilot CLI y VS Code.
 
@@ -10,7 +10,7 @@ Centraliza proyectos, tareas y contexto de IA entre OpenCode, Copilot CLI y VS C
 ```
 config/        Snippets MCP para OpenCode, Copilot CLI y VS Code
 instructions/  Reglas globales para los agentes (leer/actualizar memoria)
-memory/        Proyecto Basic Memory "ai-hub": index.md + una nota por proyecto
+memory/        Repo git aparte (ignorado aquí): proyecto Basic Memory "ai-hub", index.md + una nota por proyecto
 scripts/       setup, sessions (sesiones por proyecto) y doctor
 skills/        Skill "orchestrator" (enlazada en ~/.config/opencode/skills)
 ```
@@ -21,6 +21,7 @@ skills/        Skill "orchestrator" (enlazada en ~/.config/opencode/skills)
 ./scripts/setup.sh      # registra la memoria, configura MCP y enlaza la skill
 ./scripts/sessions.sh   # sesiones recientes de OpenCode por proyecto registrado
 ./scripts/doctor.sh     # verifica la instalación
+./scripts/install-autocommit.sh   # commit (y push) automático de memory/ cada 15 min
 ```
 
 ## Flujo
@@ -29,7 +30,7 @@ Habla con una sesión de OpenCode:
 - "¿Qué tengo en marcha?" → lee el índice, las notas y las sesiones.
 - "Retoma lo del deployer" → te da la ruta y la sesión, o mueve la sesión allí.
 - "Abre una tarea en X para Y" → crea worktree/sesión y lo registra.
-- Al terminar, el agente actualiza la nota del proyecto. Haz commit de `memory/`.
+- Al terminar, el agente actualiza la nota del proyecto. `memory/` se commitea solo (launchd) y se sube a su remoto si lo tiene.
 
 ## Dashboard
 

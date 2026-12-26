@@ -13,7 +13,7 @@ Fuente de verdad: Basic Memory, proyecto `ai-hub`.
 
 ### "¿Qué tengo en marcha?"
 1. Lee `index` y las notas de los proyectos activos.
-2. Ejecuta `~/git/src/github.com/ai-workspace-hub/scripts/sessions.sh` para ver las sesiones recientes de OpenCode por proyecto.
+2. Ejecuta `~/git/src/github.com/ai-hub/scripts/sessions.sh` para ver las sesiones recientes de OpenCode por proyecto.
 3. Resume: proyecto, estado, pendiente, última sesión (id y fecha).
 
 ### "¿Dónde está X?"
