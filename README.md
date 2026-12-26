@@ -11,14 +11,16 @@ Centraliza proyectos, tareas y contexto de IA entre OpenCode, Copilot CLI y VS C
 config/        Snippets MCP para OpenCode, Copilot CLI y VS Code
 instructions/  Reglas globales para los agentes (leer/actualizar memoria)
 memory/        Proyecto de Basic Memory (notas por proyecto, versionadas)
-scripts/       setup, arranque de Vibe Kanban y comprobaciones
+scripts/       setup, arranque de Vibe Kanban (puerto 3333) y comprobaciones
+skills/        Manual para la IA (skill vibe-kanban, enlazada en ~/.config/opencode/skills)
 ```
 
 ## Uso
 
 ```sh
 ./scripts/setup.sh          # registra memoria + configura MCP (hace backup de configs)
-./scripts/start-kanban.sh   # abre Vibe Kanban
+./scripts/start-kanban.sh   # abre Vibe Kanban en http://localhost:3333
+./scripts/configure-kanban.sh # usa el OpenCode instalado como agente
 ./scripts/doctor.sh         # verifica la instalación
 ```
 
