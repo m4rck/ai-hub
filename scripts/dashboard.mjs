@@ -414,6 +414,7 @@ details>summary::before{content:"›";display:inline-block;transition:transform 
 dl.facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;margin:0}dl.facts dt{color:var(--fg-muted);font-size:13px;font-weight:500;padding-top:2px}dl.facts dd{margin:0;overflow-wrap:anywhere}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .alert{border-left:4px solid var(--warning)}
+.rows li.dep{display:block}.dep a{font-weight:500;text-decoration:none}.dep a:hover{text-decoration:underline}.dep-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}.dep-meta .meta{min-width:0}
 .ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.strong{font-weight:600}
 .pcard{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);min-width:0}
 .pcard>*{padding:20px}.pcard>*+*{border-top:1px solid var(--border)}
@@ -588,7 +589,7 @@ function renderProject(d) {
 
 function renderTask(p, t) {
   const SKIP = new Set(["id", "title", "status", "area", "file", "depends", "dependents", "branches", "commits", "inReport", "project", "notes", "ports", "outputs", "paths", "fixtures", "acceptance"]);
-  const link = (x) => `<li><a href="/p/${enc(p.name)}/t/${enc(x.id)}">${esc(x.title || x.id)}</a><span class="grow meta">${esc(x.id)}</span>${taskBadge(x.status)}</li>`;
+  const link = (x) => `<li class="dep"><a href="/p/${enc(p.name)}/t/${enc(x.id)}">${esc(x.title || x.id)}</a><div class="dep-meta"><span class="meta ellipsis">${esc(x.id)}</span>${taskBadge(x.status)}</div></li>`;
   const extra = Object.entries(t).filter(([k, v]) => !SKIP.has(k) && v != null && !(Array.isArray(v) && !v.length));
   const tags = (xs) => `<div class="tags">${xs.map((x) => `<code>${esc(x)}</code>`).join("")}</div>`;
   return page(t.id, `
