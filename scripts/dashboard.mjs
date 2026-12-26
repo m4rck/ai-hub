@@ -328,7 +328,6 @@ const copyBtn = (cmd, label = "Copiar comando") => `<button type="button" class=
 const sessionRow = (s) => `<li class="session">
   <div class="session-head">${sessionBadge(s.state)}<span class="meta">${esc(s.tool)} · ${ago(s.updated)}</span></div>
   <div class="session-title">${esc(s.title)}</div>
-  ${s.last ? `<p class="quote">${esc(s.last.slice(0, 320))}${s.last.length > 320 ? "…" : ""}</p>` : ""}
   ${copyBtn(s.resume, "Copiar comando para retomar")}
 </li>`;
 
@@ -518,8 +517,7 @@ function renderHome(projects) {
       </div>
       <section class="pc-block">
         <h3>Última sesión</h3>
-        ${s ? `<div class="pc-session"><div class="grow"><div class="strong ellipsis">${esc(s.title)}</div><div class="meta">${esc(s.tool)} · ${ago(s.updated)}</div></div>${copyBtn(s.resume, "Retomar")}</div>
-          ${s.last ? `<p class="quote clamp">${esc(s.last.slice(0, 280))}</p>` : ""}` : `<p class="empty">Sin sesiones registradas.</p>`}
+        ${s ? `<div class="pc-session"><div class="grow"><div class="strong ellipsis">${esc(s.title)}</div><div class="meta">${esc(s.tool)} · ${ago(s.updated)}</div></div>${copyBtn(s.resume, "Retomar")}</div>` : `<p class="empty">Sin sesiones registradas.</p>`}
       </section>
       <section class="pc-block">
         <h3>Pendiente</h3>
