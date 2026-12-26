@@ -1,45 +1,46 @@
 ---
 name: orchestrator
-description: Orquestador de proyectos y sesiones de IA. Úsala cuando el usuario pregunte qué tiene en marcha, dónde está un proyecto, quiera retomar una tarea, abrir una tarea nueva en otro repo, o cerrar/actualizar el estado de un proyecto.
+description: Orchestrator for AI projects and sessions. Use it when the user asks what they have in progress, where a project is, wants to resume a task, open a new task in another repo, or close/update a project's status.
 ---
 
-# Orquestador (OpenCode + Basic Memory)
+# Orchestrator (OpenCode + Basic Memory)
 
-Fuente de verdad: Basic Memory, proyecto `ai-hub`.
-- `index` (`index.md`): tabla con todos los proyectos (nombre, ruta, estado).
-- `projects/<nombre>`: nota por proyecto (ruta, repo, stack, comandos, Estado, Pendiente, Decisiones, Sesiones).
+Source of truth: Basic Memory, project `ai-hub`.
+- `index` (`index.md`): table with every project (name, path, status).
+- `projects/<name>`: one note per project (path, repo, stack, commands, Status, Pending, Decisions, Sessions).
 
-## Operaciones
+## Operations
 
-### "¿Qué tengo en marcha?"
-1. Lee `index` y las notas de los proyectos activos.
-2. Ejecuta `~/git/src/github.com/ai-hub/scripts/sessions.sh` para ver las sesiones recientes de OpenCode por proyecto.
-3. Resume: proyecto, estado, pendiente, última sesión (id y fecha).
+### "What do I have in progress?"
+1. Read `index` and the notes of the active projects.
+2. Run `~/git/src/github.com/ai-hub/scripts/sessions.sh` to see recent OpenCode sessions per project.
+3. Summarise: project, status, pending, last session (id and date).
 
-### "¿Dónde está X?"
-Busca en memoria (`bm_search`) antes de buscar en disco. Si lo encuentras en disco y no estaba, regístralo.
+### "Where is X?"
+Search memory (`bm_search`) before searching the disk. If you find it on disk and it was not registered, register it.
 
-### Registrar un proyecto
-1. Crea `projects/<nombre>` a partir de `projects/_template` (ruta absoluta, repo remoto, stack, comandos clave).
-2. Añade la fila al `index`.
+### Register a project
+1. Create `projects/<name>` from `projects/_template` (absolute path, remote repo, stack, key commands).
+2. Add the row to `index`.
 
-### Retomar una tarea
-1. Lee la nota del proyecto (Estado/Pendiente y sección Sesiones).
-2. Indica al usuario cómo continuar: `cd <ruta> && opencode -s <session_id>`
-   (o `opencode -c` para la última sesión del directorio).
-3. Si debe continuar en esta misma sesión, muévela con `tools.opencode.session.move({ directory: "<ruta>" })`.
+### Resume a task
+1. Read the project note (Status/Pending and the Sessions section).
+2. Tell the user how to continue: `cd <path> && opencode -s <session_id>`
+   (or `opencode -c` for the directory's last session).
+3. If it should continue in this same session, move it with `tools.opencode.session.move({ directory: "<path>" })`.
 
-### Nueva tarea en otro repo
-- En paralelo y aislada: `tools.opencode.worktree_create({ name })` desde el repo y trabaja ahí, o lanza
-  `cd <ruta> && opencode run --title "<título>" -w <nombre> "<instrucción>"` en background.
-- Delegada: usa un subagente con todo el contexto de la nota del proyecto.
-- Registra en la nota: sesión/worktree creado, rama y objetivo.
+### New task in another repo
+- Parallel and isolated: `tools.opencode.worktree_create({ name })` from the repo and work there, or launch
+  `cd <path> && opencode run --title "<title>" -w <name> "<instruction>"` in the background.
+- Delegated: use a subagent with the full context of the project note.
+- Record in the note: session/worktree created, branch and goal.
 
-### Cerrar o pausar
-Actualiza la nota: **Estado** (fecha + resumen), **Pendiente**, **Decisiones**, y en **Sesiones** el id de la sesión.
-Actualiza la columna Estado del `index`.
+### Close or pause
+Update the note: **Status** (date + summary), **Pending**, **Decisions**, and the session id under **Sessions**.
+Update the Status column of `index`.
 
-## Reglas
-- Nunca hagas merge, push ni borres worktrees sin confirmación.
-- Fechas en formato AAAA-MM-DD.
-- Notas cortas y accionables; nada de secretos.
+## Rules
+- Never merge, push or delete worktrees without confirmation.
+- Dates as YYYY-MM-DD.
+- Notes short, actionable and in English; no secrets.
+- Commit messages in English.

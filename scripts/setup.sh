@@ -3,8 +3,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TS="$(date +%Y%m%d%H%M%S)"
 
-echo "==> Basic Memory: proyecto 'ai-hub' -> $ROOT/memory"
-uvx basic-memory project add ai-hub "$ROOT/memory" || echo "   (ya existía)"
+echo "==> Basic Memory: project 'ai-hub' -> $ROOT/memory"
+uvx basic-memory project add ai-hub "$ROOT/memory" || echo "   (already registered)"
 
 echo "==> Copilot CLI (~/.copilot/mcp-config.json)"
 CP="$HOME/.copilot/mcp-config.json"
@@ -17,23 +17,24 @@ a.mcpServers={...(a.mcpServers||{}),...b.mcpServers};
 fs.writeFileSync(p,JSON.stringify(a,null,2)+"\n");' "$CP" "$ROOT/config/copilot-mcp-config.json"
 
 echo "==> VS Code"
-code --add-mcp "$(cat "$ROOT/config/vscode-mcp.json")" || echo "   Añádelo a mano desde config/vscode-mcp.json"
+code --add-mcp "$(cat "$ROOT/config/vscode-mcp.json")" || echo "   Add it by hand from config/vscode-mcp.json"
 
 echo "==> OpenCode"
 if grep -q basic-memory "$HOME/.config/opencode/opencode.jsonc" 2>/dev/null; then
-  echo "   (ya presente)"
+  echo "   (already present)"
 else
-  echo "   Añade el bloque de config/opencode.mcp.jsonc a ~/.config/opencode/opencode.jsonc"
+  echo "   Add the block in config/opencode.mcp.jsonc to ~/.config/opencode/opencode.jsonc"
 fi
 
 echo "==> Skill orchestrator -> ~/.config/opencode/skills/orchestrator"
 mkdir -p "$HOME/.config/opencode/skills"
 ln -sfn "$ROOT/skills/orchestrator" "$HOME/.config/opencode/skills/orchestrator"
 
-echo "==> Instrucciones globales (enlaces)"
+echo "==> Global instructions (symlinks)"
 ln -sf "$ROOT/instructions/AGENTS.md" "$HOME/.config/opencode/AGENTS.md"
 ln -sf "$ROOT/instructions/AGENTS.md" "$HOME/.copilot/copilot-instructions.md"
-echo "==> Autocommit de la memoria"
+
+echo "==> Memory autocommit"
 "$ROOT/scripts/install-autocommit.sh"
 
-echo "Listo. Prueba: ./scripts/sessions.sh"
+echo "Done. Try: ./scripts/sessions.sh"

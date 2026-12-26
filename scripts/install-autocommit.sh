@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LABEL="com.ai-hub.memory-autocommit"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-if [ "${1:-}" = "--uninstall" ]; then rm -f "$PLIST"; echo "Desinstalado $LABEL"; exit 0; fi
+if [ "${1:-}" = "--uninstall" ]; then rm -f "$PLIST"; echo "Uninstalled $LABEL"; exit 0; fi
 mkdir -p "$(dirname "$PLIST")"
 cat > "$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -20,4 +20,4 @@ cat > "$PLIST" <<EOF
 </dict></plist>
 EOF
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
-echo "Instalado $LABEL (cada 15 min). Log: ~/Library/Logs/$LABEL.log"
+echo "Installed $LABEL (every 15 min). Log: ~/Library/Logs/$LABEL.log"

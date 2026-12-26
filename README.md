@@ -1,37 +1,46 @@
 # ai-hub
 
-Centraliza proyectos, tareas y contexto de IA entre OpenCode, Copilot CLI y VS Code.
+Centralises projects, tasks and AI context across OpenCode, Copilot CLI and VS Code.
 
-- **OpenCode** como orquestador: sesiones por directorio, worktrees y subagentes, guiado por la skill `orchestrator`.
-- **Basic Memory (MCP)**: registro central y memoria compartida en Markdown (`memory/`), versionada en su propio repo git.
+- **OpenCode** as orchestrator: sessions per directory, worktrees and subagents, driven by the `orchestrator` skill.
+- **Basic Memory (MCP)**: central registry and shared memory in Markdown (`memory/`), versioned in its own git repo.
 
-## Estructura
+## Layout
 
 ```
-config/        Snippets MCP para OpenCode, Copilot CLI y VS Code
-instructions/  Reglas globales para los agentes (leer/actualizar memoria)
-memory/        Repo git aparte (ignorado aquí): proyecto Basic Memory "ai-hub", index.md + una nota por proyecto
-scripts/       setup, sessions (sesiones por proyecto) y doctor
-skills/        Skill "orchestrator" (enlazada en ~/.config/opencode/skills)
+assets/        Dashboard font (Geist, OFL)
+config/        MCP snippets for OpenCode, Copilot CLI and VS Code
+instructions/  Global rules for the agents (read/update memory)
+memory/        Separate git repo (ignored here): Basic Memory project "ai-hub", index.md + one note per project
+scripts/       setup, doctor, sessions, dashboard and memory autocommit
+skills/        "orchestrator" skill (linked into ~/.config/opencode/skills)
 ```
 
-## Uso
+## Usage
 
 ```sh
-./scripts/setup.sh      # registra la memoria, configura MCP y enlaza la skill
-./scripts/sessions.sh   # sesiones recientes de OpenCode por proyecto registrado
-./scripts/doctor.sh     # verifica la instalación
-./scripts/install-autocommit.sh   # commit (y push) automático de memory/ cada 15 min
+./scripts/setup.sh                # registers the memory, configures MCP, links the skill, installs the autocommit
+./scripts/sessions.sh             # recent OpenCode sessions per registered project
+./scripts/doctor.sh               # checks the installation
+./scripts/install-autocommit.sh   # commit (and push) memory/ every 15 min via launchd
 ```
 
-## Flujo
+## Workflow
 
-Habla con una sesión de OpenCode:
-- "¿Qué tengo en marcha?" → lee el índice, las notas y las sesiones.
-- "Retoma lo del deployer" → te da la ruta y la sesión, o mueve la sesión allí.
-- "Abre una tarea en X para Y" → crea worktree/sesión y lo registra.
-- Al terminar, el agente actualiza la nota del proyecto. `memory/` se commitea solo (launchd) y se sube a su remoto si lo tiene.
+Talk to an OpenCode session:
+- "What do I have in progress?" → reads the index, the notes and the sessions.
+- "Resume the deployer work" → gives you the path and session, or moves the session there.
+- "Open a task in X to do Y" → creates a worktree/session and records it.
+- When done, the agent updates the project note. `memory/` is committed automatically (launchd) and pushed to its remote.
+
+A project note can declare where the dashboard reads its data:
+
+```md
+- **Progress:** docs/progress/STATUS.md
+- **Tasks:** docs/backlog/*.yaml
+```
 
 ## Dashboard
 
-Panel de solo lectura: `node scripts/dashboard.mjs` → http://localhost:4747 (JSON en `/api`).
+Read-only dashboard: `node scripts/dashboard.mjs` → http://localhost:4747 (JSON under `/api`).
+Pages: `/` projects, `/p/<project>` project detail, `/p/<project>/t/<id>` task detail.

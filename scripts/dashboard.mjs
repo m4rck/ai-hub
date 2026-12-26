@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// Panel web de solo lectura con los proyectos de memory/index.md.
-// Uso: node scripts/dashboard.mjs [puerto]   (por defecto 4747, solo localhost)
+// Read-only web dashboard for the projects in memory/index.md.
+// Usage: node scripts/dashboard.mjs [port]   (default 4747, localhost only)
 //
-// Rutas:  /                     resumen de proyectos
-//         /p/<proyecto>         detalle: progreso, tendencia, tareas, nota, informe, sesiones, commits
-//         /p/<proyecto>/t/<id>  detalle de una tarea
-//         /api, /api/p/<proyecto>, /api/p/<proyecto>/t/<id>   lo mismo en JSON
+// Routes: /                     project overview
+//         /p/<project>          detail: progress, trend, tasks, note, report, sessions, commits
+//         /p/<project>/t/<id>   task detail
+//         /api, /api/p/<project>, /api/p/<project>/t/<id>   same as JSON
 //
-// Fuentes por proyecto (líneas de su nota en memory/projects/<nombre>.md):
-//   - **Progreso:** <ruta relativa a STATUS.md>   (tablas "| Total" y status-history.csv al lado)
-//   - **Tareas:** <glob relativo, p. ej. docs/backlog/*.yaml>   (listas YAML con id, title, status)
+// Per-project sources (lines in its note at memory/projects/<name>.md):
+//   - **Progress:** <relative path to STATUS.md>   ("| Total" tables, with status-history.csv next to it)
+//   - **Tasks:** <relative glob, e.g. docs/backlog/*.yaml>   (YAML lists with id, title, status)
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -30,12 +30,12 @@ const run = (cmd, args, cwd) => {
   catch { return ""; }
 };
 
-// ---------- memoria ----------
+// ---------- memory ----------
 
 function readIndex() {
   const text = fs.readFileSync(path.join(MEMORY, "index.md"), "utf8");
   return text.split("\n")
-    .filter((l) => /^\|/.test(l) && !/^\|\s*(Proyecto|-)/.test(l))
+    .filter((l) => /^\|/.test(l) && !/^\|\s*(Project|-)/.test(l))
     .map((l) => l.split("|").slice(1, -1).map((c) => c.trim()))
     .map(([name, dir, status]) => ({ name, dir: home(dir), status }));
 }
@@ -55,7 +55,7 @@ function noteField(note, label) {
   return m ? m[1] : "";
 }
 
-// ---------- sesiones ----------
+// ---------- sessions ----------
 
 // Last non-empty assistant message, reading only the tail of a large events file.
 function copilotSession(id) {
@@ -114,10 +114,10 @@ function sessionsFor(p, note, local = 2) {
   return [...copilot, ...noted, ...own].sort((a, b) => b.updated - a.updated);
 }
 
-// ---------- progreso y tareas ----------
+// ---------- progress and tasks ----------
 
 function statusFile(p, note) {
-  const rel = noteField(note, "Progreso") || "docs/progress/STATUS.md";
+  const rel = noteField(note, "Progress") || "docs/progress/STATUS.md";
   const f = path.join(p.dir, rel);
   return fs.existsSync(f) ? f : "";
 }
@@ -127,8 +127,8 @@ function progress(file) {
   const rows = fs.readFileSync(file, "utf8").split("\n").filter((l) => /^\| Total /.test(l));
   const pct = (l) => Number((l.match(/([\d.]+)%\s*\|\s*$/) || [])[1]);
   const out = [];
-  if (rows[0]) { const c = rows[0].split("|").map((x) => x.trim()); out.push({ label: `Tareas (${c[5]}/${Number(c[7]) - Number(c[6])})`, pct: pct(rows[0]) }); }
-  if (rows[1]) out.push({ label: "Paridad", pct: pct(rows[1]) });
+  if (rows[0]) { const c = rows[0].split("|").map((x) => x.trim()); out.push({ label: `Tasks (${c[5]}/${Number(c[7]) - Number(c[6])})`, pct: pct(rows[0]) }); }
+  if (rows[1]) out.push({ label: "Parity", pct: pct(rows[1]) });
   return out;
 }
 
@@ -151,7 +151,7 @@ function globFiles(dir, pattern) {
 }
 
 function tasks(p, note) {
-  const pattern = noteField(note, "Tareas");
+  const pattern = noteField(note, "Tasks");
   if (!pattern || !fs.existsSync(p.dir)) return [];
   const out = [];
   for (const f of globFiles(p.dir, pattern)) {
@@ -176,7 +176,7 @@ function commits(dir, args = [], n = 15) {
   return out ? out.split("\n").map((l) => { const [hash, t, author, subject] = l.split("\x1f"); return { hash, time: t * 1000, author, subject }; }) : [];
 }
 
-// ---------- modelo ----------
+// ---------- model ----------
 
 function findProject(name) { return readIndex().find((p) => p.name === name); }
 
@@ -187,7 +187,7 @@ function summary(p) {
   const ts = exists ? tasks(p, note) : [];
   return {
     ...p, exists,
-    pending: section(note, "Pendiente").slice(0, 3),
+    pending: section(note, "Pending").slice(0, 3),
     progress: progress(status),
     taskCounts: countBy(ts, "status"),
     git: exists ? gitInfo(p.dir) : null,
@@ -245,18 +245,18 @@ function countBy(list, key) {
 // status by label + colour, tabular figures. Tokens below mirror its tokens.css.
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 const enc = encodeURIComponent;
-const pct = (n) => `${Number(n).toLocaleString("es-ES", { maximumFractionDigits: 1 })} %`;
+const pct = (n) => `${Number(n).toLocaleString("en-GB", { maximumFractionDigits: 1 })}%`;
 
-const SESSION = { working: ["Trabajando", "success"], waiting: ["Esperando respuesta", "warning"], closed: ["Inactiva", "neutral"] };
-const TASK = { doing: ["En curso", "info"], blocked: ["Bloqueada", "danger"], todo: ["Por empezar", "neutral"], done: ["Hecha", "success"], out: ["Descartada", "muted"] };
+const SESSION = { working: ["Working", "success"], waiting: ["Waiting for you", "warning"], closed: ["Idle", "neutral"] };
+const TASK = { doing: ["In progress", "info"], blocked: ["Blocked", "danger"], todo: ["To do", "neutral"], done: ["Done", "success"], out: ["Dropped", "muted"] };
 const ORDER = ["doing", "blocked", "todo", "done", "out"];
 const badge = ([label, tone]) => `<span class="badge" data-tone="${tone}"><i></i>${esc(label)}</span>`;
 const taskBadge = (s) => badge(TASK[s] || [s, "neutral"]);
 const sessionBadge = (s) => badge(SESSION[s] || [s, "neutral"]);
 
-// Markdown mínimo: títulos, listas, tablas, bloques de código, enlaces, negrita y código en línea.
+// Minimal Markdown: headings, lists, tables, code blocks, links, bold and inline code.
 function md(text) {
   const inline = (s) => esc(s)
     .replace(/`([^`]+)`/g, "<code>$1</code>")
@@ -300,7 +300,7 @@ function md(text) {
 }
 
 function chart(hist) {
-  if (hist.length < 2) return `<p class="empty">Aún no hay historial: aparece cuando el proyecto genera mediciones.</p>`;
+  if (hist.length < 2) return `<p class="empty">No history yet: it appears once the project records measurements.</p>`;
   const W = 720, H = 200, L = 40, R = 12, T = 12, B = 28;
   const t0 = Date.parse(hist[0].date), t1 = Date.parse(hist.at(-1).date);
   const lo = Math.max(0, Math.floor(Math.min(...hist.map((h) => Math.min(h.tickets, h.parity))) / 10) * 10);
@@ -308,32 +308,32 @@ function chart(hist) {
   const y = (v) => T + (H - T - B) * (1 - (v - lo) / (100 - lo || 1));
   const ticks = [lo, Math.round((lo + 100) / 2), 100];
   const path = (k) => hist.map((h, i) => `${i ? "L" : "M"}${x(h).toFixed(1)},${y(h[k]).toFixed(1)}`).join("");
-  const day = (d) => new Date(d).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+  const day = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const last = hist.at(-1), first = hist[0];
   return `<figure class="chart">
-    <div class="legend"><span data-s="a">Tareas hechas (informe) <b>${pct(last.tickets)}</b></span><span data-s="b">Paridad <b>${pct(last.parity)}</b></span></div>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución desde ${day(first.date)}: tareas de ${pct(first.tickets)} a ${pct(last.tickets)}, paridad de ${pct(first.parity)} a ${pct(last.parity)}">
+    <div class="legend"><span data-s="a">Tasks done (report) <b>${pct(last.tickets)}</b></span><span data-s="b">Parity <b>${pct(last.parity)}</b></span></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trend since ${day(first.date)}: tasks from ${pct(first.tickets)} to ${pct(last.tickets)}, parity from ${pct(first.parity)} to ${pct(last.parity)}">
       ${ticks.map((v) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
       <path class="s-b" d="${path("parity")}"/><path class="s-a" d="${path("tickets")}"/>
       <circle class="s-a" cx="${x(last)}" cy="${y(last.tickets)}" r="3.5"/><circle class="s-b" cx="${x(last)}" cy="${y(last.parity)}" r="3.5"/>
       <text x="${L}" y="${H - 6}">${day(first.date)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${day(last.date)}</text>
     </svg>
-    <figcaption>${hist.length} mediciones, una por cada merge.</figcaption>
+    <figcaption>${hist.length} measurements, one per merge.</figcaption>
   </figure>`;
 }
 
 const meter = (b) => `<div class="meter"><span>${esc(b.label)}</span><div class="track"><i style="width:${b.pct}%"></i></div><b class="num">${pct(b.pct)}</b></div>`;
-const copyBtn = (cmd, label = "Copiar comando") => `<button type="button" class="btn" data-cmd="${esc(cmd)}" data-label="${esc(label)}">${esc(label)}</button>`;
+const copyBtn = (cmd, label = "Copy command") => `<button type="button" class="btn" data-cmd="${esc(cmd)}" data-label="${esc(label)}">${esc(label)}</button>`;
 
 const sessionRow = (s) => `<li class="session">
   <div class="session-head">${sessionBadge(s.state)}<span class="meta">${esc(s.tool)} · ${ago(s.updated)}</span></div>
   <div class="session-title">${esc(s.title)}</div>
-  ${copyBtn(s.resume, "Copiar comando para retomar")}
+  ${copyBtn(s.resume, "Copy resume command")}
 </li>`;
 
 const commitRows = (list) => list.length
   ? `<ul class="rows">${list.map((c) => `<li><code>${esc(c.hash)}</code><span class="grow">${esc(c.subject)}</span><span class="meta num">${ago(c.time)}</span></li>`).join("")}</ul>`
-  : `<p class="empty">Sin commits.</p>`;
+  : `<p class="empty">No commits.</p>`;
 
 const CSS = `
 @font-face{font-family:Geist;src:url(/assets/fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
@@ -444,7 +444,7 @@ dl.facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;ma
 .page-head .actions{margin-left:0}.hide-sm{display:none}}`;
 
 const SCRIPT = `
-document.addEventListener("click",e=>{const b=e.target.closest("[data-cmd]");if(!b)return;navigator.clipboard.writeText(b.dataset.cmd);b.textContent="Copiado ✓";setTimeout(()=>b.textContent=b.dataset.label,1500)});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-cmd]");if(!b)return;navigator.clipboard.writeText(b.dataset.cmd);b.textContent="Copied ✓";setTimeout(()=>b.textContent=b.dataset.label,1500)});
 const tbl=document.querySelector("#tasks");if(tbl){
   const q=document.querySelector("#q"),area=document.querySelector("#area"),shown=document.querySelector("#shown");
   const off=new Set(JSON.parse(localStorage.getItem("hidden-status")||'["done","out"]'));
@@ -457,13 +457,13 @@ const tbl=document.querySelector("#tasks");if(tbl){
   q.oninput=apply;area.onchange=apply;apply();}`;
 
 function page(title, body, { crumbs = [], refresh = 60 } = {}) {
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8">${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ""}
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ""}
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
-<title>${esc(title)} · Proyectos IA</title><link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin><style>${CSS}</style></head>
-<body><a class="skip" href="#main">Saltar al contenido</a>
-<header class="topbar"><div class="topbar-in"><a class="brand" href="/">Proyectos IA</a>
-<nav class="crumbs" aria-label="Ruta">${crumbs.map(([h, t], i) => `<a href="${h}"${i === crumbs.length - 1 ? ' aria-current="page"' : ""}>${esc(t)}</a>`).join("")}</nav>
-<span class="stamp">Actualizado ${new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span></div></header>
+<title>${esc(title)} · AI Projects</title><link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin><style>${CSS}</style></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="topbar"><div class="topbar-in"><a class="brand" href="/">AI Projects</a>
+<nav class="crumbs" aria-label="Breadcrumb">${crumbs.map(([h, t], i) => `<a href="${h}"${i === crumbs.length - 1 ? ' aria-current="page"' : ""}>${esc(t)}</a>`).join("")}</nav>
+<span class="stamp">Updated ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span></div></header>
 <main id="main" class="page">${body}</main><script>${SCRIPT}</script></body></html>`;
 }
 
@@ -471,7 +471,7 @@ function page(title, body, { crumbs = [], refresh = 60 } = {}) {
 function donut(counts, size = 112) {
   const live = ORDER.filter((s) => s !== "out").reduce((n, s) => n + (counts[s] || 0), 0);
   const r = 44, c = 2 * Math.PI * r;
-  if (!live) return `<div class="donut empty-donut" style="--s:${size}px"><svg viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="${r}" class="d-track"/></svg><span><b>—</b><small>sin tareas</small></span></div>`;
+  if (!live) return `<div class="donut empty-donut" style="--s:${size}px"><svg viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="${r}" class="d-track"/></svg><span><b>—</b><small>no tasks</small></span></div>`;
   let off = 0;
   const segs = ["done", "doing", "blocked", "todo"].map((s) => {
     const len = c * (counts[s] || 0) / live;
@@ -480,9 +480,9 @@ function donut(counts, size = 112) {
     return seg;
   }).join("");
   const done = 100 * (counts.done || 0) / live;
-  return `<div class="donut" style="--s:${size}px"><svg viewBox="0 0 112 112" role="img" aria-label="${pct(done)} de las tareas hechas">
+  return `<div class="donut" style="--s:${size}px"><svg viewBox="0 0 112 112" role="img" aria-label="${pct(done)} of tasks done">
     <circle cx="56" cy="56" r="${r}" class="d-track"/><g transform="rotate(-90 56 56)">${segs}</g></svg>
-    <span><b class="num">${Math.floor(done)}<small>%</small></b><small>hechas</small></span></div>`;
+    <span><b class="num">${Math.floor(done)}<small>%</small></b><small>done</small></span></div>`;
 }
 
 function statusBar(counts) {
@@ -501,48 +501,48 @@ function renderHome(projects) {
 
   const card = (p) => {
     const s = p.sessions[0];
-    const parity = p.progress.find((b) => b.label === "Paridad");
+    const parity = p.progress.find((b) => b.label === "Parity");
     const hasTasks = Object.keys(p.taskCounts).length > 0;
     return `<article class="pcard">
       <header class="pc-head">
         <div class="pc-title"><h2><a href="/p/${enc(p.name)}">${esc(p.name)}</a></h2><p class="meta ellipsis" title="${esc(p.dir)}">${esc(p.dir.replace(os.homedir(), "~"))}</p></div>
-        ${s ? sessionBadge(s.state) : badge(["Sin sesión", "muted"])}
+        ${s ? sessionBadge(s.state) : badge(["No session", "muted"])}
       </header>
       <div class="pc-hero">
         ${donut(p.taskCounts)}
         <div class="pc-stats">
-          ${hasTasks ? statusBar(p.taskCounts) : `<p class="empty">Este proyecto no declara tareas.</p>`}
+          ${hasTasks ? statusBar(p.taskCounts) : `<p class="empty">This project declares no tasks.</p>`}
           ${parity ? meter(parity) : ""}
         </div>
       </div>
       <section class="pc-block">
-        <h3>Última sesión</h3>
-        ${s ? `<div class="pc-session"><div class="grow"><div class="strong ellipsis">${esc(s.title)}</div><div class="meta">${esc(s.tool)} · ${ago(s.updated)}</div></div>${copyBtn(s.resume, "Retomar")}</div>` : `<p class="empty">Sin sesiones registradas.</p>`}
+        <h3>Last session</h3>
+        ${s ? `<div class="pc-session"><div class="grow"><div class="strong ellipsis">${esc(s.title)}</div><div class="meta">${esc(s.tool)} · ${ago(s.updated)}</div></div>${copyBtn(s.resume, "Resume")}</div>` : `<p class="empty">No sessions recorded.</p>`}
       </section>
       <section class="pc-block">
-        <h3>Pendiente</h3>
-        ${p.pending.length ? `<ul class="pending">${p.pending.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="empty">Nada pendiente.</p>`}
+        <h3>Pending</h3>
+        ${p.pending.length ? `<ul class="pending">${p.pending.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="empty">Nothing pending.</p>`}
       </section>
       <footer class="pc-foot">
-        <span class="meta">${p.git ? `<span class="branch">${esc(p.git.branch)}</span> · ${p.git.dirty ? `${p.git.dirty} cambios sin guardar` : "sin cambios"}` : p.exists ? "Sin git" : "La carpeta no existe"}</span>
-        <a class="btn sm primary" href="/p/${enc(p.name)}">Ver proyecto</a>
+        <span class="meta">${p.git ? `<span class="branch">${esc(p.git.branch)}</span> · ${p.git.dirty ? `${p.git.dirty} uncommitted changes` : "no changes"}` : p.exists ? "No git" : "Folder not found"}</span>
+        <a class="btn sm primary" href="/p/${enc(p.name)}">View project</a>
       </footer>
     </article>`;
   };
 
-  return page("Proyectos", `
-    <div class="page-head"><div><h1>Proyectos</h1><p>Qué tienes en marcha y cómo retomarlo.</p></div></div>
-    <section class="kpis" aria-label="Resumen">
-      <div class="kpi"><span class="meta">Proyectos</span><b>${projects.length}</b><span class="meta">registrados en memoria</span></div>
-      <div class="kpi"><span class="meta">Sesiones trabajando</span><b>${working}</b><span class="meta">${alerts.length ? `${alerts.length} esperan respuesta` : "ninguna espera respuesta"}</span></div>
-      <div class="kpi"><span class="meta">Tareas en curso</span><b>${sum("doing")}</b><span class="meta">${sum("todo")} por empezar</span></div>
-      <div class="kpi"><span class="meta">Bloqueadas</span><b>${sum("blocked")}</b><span class="meta">necesitan decisión</span></div>
+  return page("Projects", `
+    <div class="page-head"><div><h1>Projects</h1><p>What you have in progress and how to resume it.</p></div></div>
+    <section class="kpis" aria-label="Summary">
+      <div class="kpi"><span class="meta">Projects</span><b>${projects.length}</b><span class="meta">registered in memory</span></div>
+      <div class="kpi"><span class="meta">Sessions working</span><b>${working}</b><span class="meta">${alerts.length ? `${alerts.length} waiting for you` : "none waiting for you"}</span></div>
+      <div class="kpi"><span class="meta">Tasks in progress</span><b>${sum("doing")}</b><span class="meta">${sum("todo")} to do</span></div>
+      <div class="kpi"><span class="meta">Blocked</span><b>${sum("blocked")}</b><span class="meta">need a decision</span></div>
     </section>
-    ${alerts.length ? `<section class="card alert"><div class="card-head"><h2>Esperando tu respuesta</h2></div><ul class="rows">${alerts.map(({ p, s }) => `<li><a href="/p/${enc(p.name)}">${esc(p.name)}</a><span class="grow">«${esc(s.title)}»</span><span class="meta">parada ${ago(s.updated)}</span></li>`).join("")}</ul></section>` : ""}
-    <div class="projects">${projects.map(card).join("") || `<p class="empty">No hay proyectos en memory/index.md.</p>`}</div>
-    <section class="card"><div class="card-head"><h2>Actividad reciente</h2></div>
-      ${all.length ? `<ol class="timeline">${all.slice(0, 8).map(({ p, s }) => `<li data-tone="${SESSION[s.state][1]}"><i></i><span class="meta num t">${ago(s.updated)}</span><a href="/p/${enc(p.name)}">${esc(p.name)}</a><span class="grow muted ellipsis">${esc(s.tool)} · ${esc(s.title)}</span></li>`).join("")}</ol>` : `<p class="empty">Sin actividad.</p>`}
-    </section>`, { crumbs: [["/", "Proyectos"]] });
+    ${alerts.length ? `<section class="card alert"><div class="card-head"><h2>Waiting for you</h2></div><ul class="rows">${alerts.map(({ p, s }) => `<li><a href="/p/${enc(p.name)}">${esc(p.name)}</a><span class="grow">«${esc(s.title)}»</span><span class="meta">stopped ${ago(s.updated)}</span></li>`).join("")}</ul></section>` : ""}
+    <div class="projects">${projects.map(card).join("") || `<p class="empty">No projects in memory/index.md.</p>`}</div>
+    <section class="card"><div class="card-head"><h2>Recent activity</h2></div>
+      ${all.length ? `<ol class="timeline">${all.slice(0, 8).map(({ p, s }) => `<li data-tone="${SESSION[s.state][1]}"><i></i><span class="meta num t">${ago(s.updated)}</span><a href="/p/${enc(p.name)}">${esc(p.name)}</a><span class="grow muted ellipsis">${esc(s.tool)} · ${esc(s.title)}</span></li>`).join("")}</ol>` : `<p class="empty">No activity.</p>`}
+    </section>`, { crumbs: [["/", "Projects"]] });
 }
 
 function renderProject(d) {
@@ -550,39 +550,39 @@ function renderProject(d) {
   const areas = [...new Set(d.tasks.map((t) => t.area))].sort();
   const sorted = [...d.tasks].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || a.id.localeCompare(b.id));
   const live = d.tasks.filter((t) => t.status !== "out").length;
-  const kpis = d.tasks.length ? `<section class="kpis" aria-label="Resumen">
-    <div class="kpi"><span class="meta">Tareas hechas</span><b>${counts.done || 0}<small> / ${live}</small></b><span class="meta">${pct(100 * (counts.done || 0) / (live || 1))}</span></div>
-    <div class="kpi"><span class="meta">Paridad</span><b>${d.progress[1] ? pct(d.progress[1].pct) : "—"}</b><span class="meta">rutas que coinciden</span></div>
-    <div class="kpi"><span class="meta">En curso</span><b>${counts.doing || 0}</b><span class="meta">${counts.todo || 0} por empezar</span></div>
-    <div class="kpi"><span class="meta">Bloqueadas</span><b>${counts.blocked || 0}</b><span class="meta">necesitan decisión</span></div>
+  const kpis = d.tasks.length ? `<section class="kpis" aria-label="Summary">
+    <div class="kpi"><span class="meta">Tasks done</span><b>${counts.done || 0}<small> / ${live}</small></b><span class="meta">${pct(100 * (counts.done || 0) / (live || 1))}</span></div>
+    <div class="kpi"><span class="meta">Parity</span><b>${d.progress[1] ? pct(d.progress[1].pct) : "—"}</b><span class="meta">matching routes</span></div>
+    <div class="kpi"><span class="meta">In progress</span><b>${counts.doing || 0}</b><span class="meta">${counts.todo || 0} to do</span></div>
+    <div class="kpi"><span class="meta">Blocked</span><b>${counts.blocked || 0}</b><span class="meta">need a decision</span></div>
   </section>` : "";
 
   const table = d.tasks.length ? `<section class="card tasks">
-    <div class="card-head"><h2>Tareas</h2><span class="meta"><span id="shown" class="num">${d.tasks.length}</span> de ${d.tasks.length}</span></div>
-    <div class="chips" role="group" aria-label="Estados visibles">${ORDER.filter((s) => counts[s]).map((s) => `<button type="button" class="chip" data-status="${s}" data-tone="${TASK[s][1]}" aria-pressed="true"><i></i>${TASK[s][0]} <b>${counts[s]}</b></button>`).join("")}</div>
-    <div class="toolbar"><input id="q" class="field" type="search" placeholder="Buscar por id o título" aria-label="Buscar tareas" style="flex:1 1 280px">
-      <select id="area" class="field" aria-label="Área"><option value="">Todas las áreas</option>${areas.map((a) => `<option>${esc(a)}</option>`).join("")}</select></div>
-    <div class="frame"><table id="tasks"><thead><tr><th>Tarea</th><th>Estado</th><th class="hide-sm">Depende de</th></tr></thead><tbody>
+    <div class="card-head"><h2>Tasks</h2><span class="meta"><span id="shown" class="num">${d.tasks.length}</span> of ${d.tasks.length}</span></div>
+    <div class="chips" role="group" aria-label="Visible statuses">${ORDER.filter((s) => counts[s]).map((s) => `<button type="button" class="chip" data-status="${s}" data-tone="${TASK[s][1]}" aria-pressed="true"><i></i>${TASK[s][0]} <b>${counts[s]}</b></button>`).join("")}</div>
+    <div class="toolbar"><input id="q" class="field" type="search" placeholder="Search by id or title" aria-label="Search tasks" style="flex:1 1 280px">
+      <select id="area" class="field" aria-label="Area"><option value="">All areas</option>${areas.map((a) => `<option>${esc(a)}</option>`).join("")}</select></div>
+    <div class="frame"><table id="tasks"><thead><tr><th>Task</th><th>Status</th><th class="hide-sm">Depends on</th></tr></thead><tbody>
     ${sorted.map((t) => `<tr data-s="${esc(t.status)}" data-a="${esc(t.area)}">
       <td><a class="row-link" href="/p/${enc(d.name)}/t/${enc(t.id)}">${esc(t.title)}</a><div class="meta id">${esc(t.id)}</div></td>
       <td>${taskBadge(t.status)}</td><td class="hide-sm meta">${t.depends.length ? t.depends.map(esc).join(", ") : "—"}</td></tr>`).join("")}
-    </tbody></table><p id="none" class="empty" style="padding:16px" hidden>Ninguna tarea coincide con los filtros.</p></div>
-  </section>` : `<section class="card"><h2>Tareas</h2><p class="empty">Este proyecto no declara tareas. Añade <code>- **Tareas:** ruta/*.yaml</code> a su nota.</p></section>`;
+    </tbody></table><p id="none" class="empty" style="padding:16px" hidden>No tasks match the filters.</p></div>
+  </section>` : `<section class="card"><h2>Tasks</h2><p class="empty">This project declares no tasks. Add <code>- **Tasks:** path/*.yaml</code> to its note.</p></section>`;
 
   return page(d.name, `
     <div class="page-head"><div><h1>${esc(d.name)}</h1>
-      <p>${esc(d.status)} · ${esc(d.dir.replace(os.homedir(), "~"))}${d.git ? ` · rama ${esc(d.git.branch)} · ${d.git.dirty ? `${d.git.dirty} cambios sin guardar` : "sin cambios pendientes"}` : ""}</p></div>
-      ${d.sessions[0] ? `<div class="actions">${copyBtn(d.sessions[0].resume, "Retomar última sesión")}</div>` : ""}</div>
+      <p>${esc(d.status)} · ${esc(d.dir.replace(os.homedir(), "~"))}${d.git ? ` · branch ${esc(d.git.branch)} · ${d.git.dirty ? `${d.git.dirty} uncommitted changes` : "no pending changes"}` : ""}</p></div>
+      ${d.sessions[0] ? `<div class="actions">${copyBtn(d.sessions[0].resume, "Resume last session")}</div>` : ""}</div>
     <div class="stack">${kpis}
     <div class="layout"><div class="stack">
-      ${d.history.length || d.progress.length ? `<section class="card"><div class="card-head"><h2>¿Cómo avanza?</h2>${d.report ? `<span class="meta">${esc(d.report.file)}</span>` : ""}</div>${d.history.length ? chart(d.history) : d.progress.map(meter).join("")}</section>` : ""}
+      ${d.history.length || d.progress.length ? `<section class="card"><div class="card-head"><h2>Progress</h2>${d.report ? `<span class="meta">${esc(d.report.file)}</span>` : ""}</div>${d.history.length ? chart(d.history) : d.progress.map(meter).join("")}</section>` : ""}
       ${table}
-      ${d.report ? `<section class="card"><details><summary>Informe completo</summary><div class="prose">${md(d.report.text)}</div></details></section>` : ""}
+      ${d.report ? `<section class="card"><details><summary>Full report</summary><div class="prose">${md(d.report.text)}</div></details></section>` : ""}
     </div><aside class="stack">
-      <section class="card"><div class="card-head"><h2>Sesiones</h2></div>${d.sessions.length ? `<ul class="sessions">${d.sessions.map(sessionRow).join("")}</ul>` : `<p class="empty">Sin sesiones registradas.</p>`}</section>
-      <section class="card"><div class="card-head"><h2>Últimos commits</h2></div>${commitRows(d.commits)}</section>
-      <section class="card"><details><summary>Nota del proyecto</summary><div class="prose">${md(d.note)}</div></details></section>
-    </aside></div></div>`, { crumbs: [["/", "Proyectos"], [`/p/${enc(d.name)}`, d.name]] });
+      <section class="card"><div class="card-head"><h2>Sessions</h2></div>${d.sessions.length ? `<ul class="sessions">${d.sessions.map(sessionRow).join("")}</ul>` : `<p class="empty">No sessions recorded.</p>`}</section>
+      <section class="card"><div class="card-head"><h2>Latest commits</h2></div>${commitRows(d.commits)}</section>
+      <section class="card"><details><summary>Project note</summary><div class="prose">${md(d.note)}</div></details></section>
+    </aside></div></div>`, { crumbs: [["/", "Projects"], [`/p/${enc(d.name)}`, d.name]] });
 }
 
 function renderTask(p, t) {
@@ -591,28 +591,28 @@ function renderTask(p, t) {
   const extra = Object.entries(t).filter(([k, v]) => !SKIP.has(k) && v != null && !(Array.isArray(v) && !v.length));
   const tags = (xs) => `<div class="tags">${xs.map((x) => `<code>${esc(x)}</code>`).join("")}</div>`;
   return page(t.id, `
-    <div class="page-head"><div><h1>${esc(t.title)}</h1><p>${esc(t.id)} · área ${esc(t.area)} · ${esc(t.file)}</p></div>
+    <div class="page-head"><div><h1>${esc(t.title)}</h1><p>${esc(t.id)} · area ${esc(t.area)} · ${esc(t.file)}</p></div>
       <div class="actions">${taskBadge(t.status)}</div></div>
     <div class="layout"><div class="stack">
-      <section class="card"><div class="card-head"><h2>Definición</h2></div><dl class="facts">
-        ${t.acceptance ? `<dt>Aceptación</dt><dd><code>${esc(t.acceptance)}</code><div style="margin-top:8px">${copyBtn(`cd ${p.dir} && ${t.acceptance}`)}</div></dd>` : ""}
+      <section class="card"><div class="card-head"><h2>Definition</h2></div><dl class="facts">
+        ${t.acceptance ? `<dt>Acceptance</dt><dd><code>${esc(t.acceptance)}</code><div style="margin-top:8px">${copyBtn(`cd ${p.dir} && ${t.acceptance}`)}</div></dd>` : ""}
         ${t.fixtures?.length ? `<dt>Fixtures</dt><dd>${tags(t.fixtures)}</dd>` : ""}
-        ${t.paths?.length ? `<dt>Puede tocar</dt><dd>${tags(t.paths)}</dd>` : ""}
+        ${t.paths?.length ? `<dt>May touch</dt><dd>${tags(t.paths)}</dd>` : ""}
         ${extra.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${typeof v === "object" ? `<pre>${esc(YAML.stringify(v))}</pre>` : esc(v)}</dd>`).join("")}
-        ${t.notes ? `<dt>Notas</dt><dd class="prose"><p>${esc(t.notes)}</p></dd>` : ""}
+        ${t.notes ? `<dt>Notes</dt><dd class="prose"><p>${esc(t.notes)}</p></dd>` : ""}
       </dl></section>
-      ${t.ports?.length ? `<section class="card"><div class="card-head"><h2>Qué porta del bash</h2></div><div class="frame"><table><thead><tr><th>Fichero</th><th class="num">Líneas</th><th>Qué</th></tr></thead><tbody>${t.ports.map((x) => `<tr><td><code>${esc(x.file)}</code></td><td class="num">${esc(x.lines)}</td><td>${esc(x.what)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}
-      ${t.outputs?.length ? `<section class="card"><details><summary>Salidas que produce (${t.outputs.length})</summary><ul class="rows">${t.outputs.map((x) => `<li><code>${esc(x)}</code></li>`).join("")}</ul></details></section>` : ""}
-      <section class="card"><div class="card-head"><h2>Commits que la mencionan</h2><span class="meta num">${t.commits.length}</span></div>${commitRows(t.commits)}</section>
-      ${t.inReport.length ? `<section class="card"><div class="card-head"><h2>En el informe de progreso</h2></div><div class="prose">${md(t.inReport.join("\n"))}</div></section>` : ""}
+      ${t.ports?.length ? `<section class="card"><div class="card-head"><h2>What it ports from bash</h2></div><div class="frame"><table><thead><tr><th>File</th><th class="num">Lines</th><th>What</th></tr></thead><tbody>${t.ports.map((x) => `<tr><td><code>${esc(x.file)}</code></td><td class="num">${esc(x.lines)}</td><td>${esc(x.what)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}
+      ${t.outputs?.length ? `<section class="card"><details><summary>Outputs produced (${t.outputs.length})</summary><ul class="rows">${t.outputs.map((x) => `<li><code>${esc(x)}</code></li>`).join("")}</ul></details></section>` : ""}
+      <section class="card"><div class="card-head"><h2>Commits mentioning it</h2><span class="meta num">${t.commits.length}</span></div>${commitRows(t.commits)}</section>
+      ${t.inReport.length ? `<section class="card"><div class="card-head"><h2>In the progress report</h2></div><div class="prose">${md(t.inReport.join("\n"))}</div></section>` : ""}
     </div><aside class="stack">
-      <section class="card"><div class="card-head"><h2>Depende de</h2></div>${t.depends.length ? `<ul class="rows">${t.depends.map(link).join("")}</ul>` : `<p class="empty">No depende de ninguna tarea.</p>`}</section>
-      <section class="card"><div class="card-head"><h2>La necesitan</h2></div>${t.dependents.length ? `<ul class="rows">${t.dependents.map(link).join("")}</ul>` : `<p class="empty">Ninguna tarea depende de esta.</p>`}</section>
-      <section class="card"><div class="card-head"><h2>Ramas</h2></div>${t.branches.length ? `<ul class="rows">${t.branches.map((b) => `<li><code>${esc(b)}</code></li>`).join("")}</ul>` : `<p class="empty">Sin ramas con este id.</p>`}</section>
-    </aside></div>`, { crumbs: [["/", "Proyectos"], [`/p/${enc(p.name)}`, p.name], [`/p/${enc(p.name)}/t/${enc(t.id)}`, t.id]], refresh: 0 });
+      <section class="card"><div class="card-head"><h2>Depends on</h2></div>${t.depends.length ? `<ul class="rows">${t.depends.map(link).join("")}</ul>` : `<p class="empty">Does not depend on any task.</p>`}</section>
+      <section class="card"><div class="card-head"><h2>Needed by</h2></div>${t.dependents.length ? `<ul class="rows">${t.dependents.map(link).join("")}</ul>` : `<p class="empty">No task depends on this one.</p>`}</section>
+      <section class="card"><div class="card-head"><h2>Branches</h2></div>${t.branches.length ? `<ul class="rows">${t.branches.map((b) => `<li><code>${esc(b)}</code></li>`).join("")}</ul>` : `<p class="empty">No branches with this id.</p>`}</section>
+    </aside></div>`, { crumbs: [["/", "Projects"], [`/p/${enc(p.name)}`, p.name], [`/p/${enc(p.name)}/t/${enc(t.id)}`, t.id]], refresh: 0 });
 }
 
-// ---------- servidor ----------
+// ---------- server ----------
 
 const ASSETS = path.join(ROOT, "assets");
 const TYPES = { ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
@@ -621,7 +621,7 @@ http.createServer((req, res) => {
   const send = (code, type, body, extra = {}) => { res.writeHead(code, { "content-type": type, ...extra }); res.end(body); };
   const html = (body) => send(200, "text/html; charset=utf-8", body);
   const json = (data) => send(200, "application/json", JSON.stringify(data));
-  const notFound = () => send(404, "text/html; charset=utf-8", page("No encontrado", `<div class="page-head"><div><h1>No encontrado</h1><p>Esa página no existe. <a href="/">Volver a proyectos</a>.</p></div></div>`, { refresh: 0 }));
+  const notFound = () => send(404, "text/html; charset=utf-8", page("Not found", `<div class="page-head"><div><h1>Not found</h1><p>That page does not exist. <a href="/">Back to projects</a>.</p></div></div>`, { refresh: 0 }));
   try {
     const url = new URL(req.url, "http://x");
     if (url.pathname.startsWith("/assets/")) {
@@ -649,4 +649,4 @@ http.createServer((req, res) => {
   } catch (e) {
     send(500, "text/plain; charset=utf-8", String(e.stack || e));
   }
-}).listen(PORT, "127.0.0.1", () => console.log(`Panel en http://localhost:${PORT}`));
+}).listen(PORT, "127.0.0.1", () => console.log(`Dashboard at http://localhost:${PORT}`));

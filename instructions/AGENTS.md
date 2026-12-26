@@ -1,25 +1,26 @@
-# Memoria compartida (AI Workspace Hub)
+# Shared memory (ai-hub)
 
-Tienes un MCP `basic-memory` (proyecto `ai-hub`): `index` lista los proyectos y hay una nota por proyecto en `projects/`.
+You have a `basic-memory` MCP (project `ai-hub`): `index` lists the projects and there is one note per project in `projects/`.
 
-## Al empezar (obligatorio, antes de la primera respuesta sobre un proyecto)
-- Identifica el proyecto por la ruta actual o por lo que pida el usuario y lee su nota.
-- Si no existe: créala a partir de `projects/_template`, añádela al `index` y díselo al usuario en una línea.
+## At the start (mandatory, before the first answer about a project)
+- Identify the project from the current path or from what the user asks, and read its note.
+- If it does not exist: create it from `projects/_template`, add it to `index`, and tell the user in one line.
 
-## Durante el trabajo (no esperes al final)
-Actualiza la nota en cuanto ocurra cualquiera de estos hitos:
-- un commit, merge o push;
-- una tarea o ticket terminado, o un cambio de progreso;
-- una decisión tomada (añádela a **Decisiones**);
-- un bloqueo o algo que quede pendiente;
-- una sesión nueva o retomada (id y comando para retomarla en **Sesiones**).
+## While working (do not wait until the end)
+Update the note as soon as any of these milestones happens:
+- a commit, merge or push;
+- a task or ticket finished, or a change in progress;
+- a decision taken (add it to **Decisions**);
+- a blocker or something left pending;
+- a new or resumed session (id and resume command under **Sessions**).
 
-Qué actualizar: **Estado** (fecha AAAA-MM-DD + una línea), **Pendiente**, **Decisiones**, **Sesiones**,
-y la columna Estado del `index` si cambia. Notas cortas, sin secretos.
+What to update: **Status** (date YYYY-MM-DD + one line), **Pending**, **Decisions**, **Sessions**,
+and the Status column of `index` if it changes. Keep notes short, write them in English, no secrets.
 
-## Al cerrar o cambiar de tema
-Si el usuario dice "cierra", "lo dejo", "pausa" o cambia de proyecto: deja la nota al día y confirma en una línea qué guardaste.
+## When closing or switching topic
+If the user says "close", "I'm done", "pause" or switches project: bring the note up to date and confirm in one line what you saved.
 
-## Otras reglas
-- Si preguntan "¿dónde está X?", consulta la memoria antes de buscar en disco.
-- Para gestionar varios proyectos y sesiones, usa la skill `orchestrator`.
+## Other rules
+- Commit messages are always in English.
+- If asked "where is X?", check memory before searching the disk.
+- To manage several projects and sessions, use the `orchestrator` skill.
