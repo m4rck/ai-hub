@@ -444,6 +444,11 @@ details>summary::before{content:"›";display:inline-block;transition:transform 
 dl.facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;margin:0}dl.facts dt{color:var(--fg-muted);font-size:13px;font-weight:500;padding-top:2px}dl.facts dd{margin:0;overflow-wrap:anywhere}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .alert{border-left:4px solid var(--warning)}
+.collapse{margin-left:8px;width:32px;height:32px;flex:none;border:0;border-radius:var(--pill);background:transparent;color:var(--fg-muted);cursor:pointer;display:inline-grid;place-items:center}
+.collapse:hover{background:var(--surface-muted);color:var(--fg)}.collapse svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--fast) var(--ease)}
+.card-head .meta+.collapse{margin-left:8px}.card-head h2+.collapse{margin-left:auto}.card-head h2+.meta{margin-left:auto}
+.collapsed .collapse svg{transform:rotate(-90deg)}.collapsed>:not(.card-head){display:none}.collapsed>.card-head{margin-bottom:0}
+.more-btn{margin-top:12px}main [hidden]{display:none!important}
 .plist{padding:8px 0 0}.plist .card-head{padding:12px 20px 4px;margin:0}
 .prows{list-style:none;margin:0;padding:0}
 .prow{position:relative;display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(170px,1fr) minmax(160px,1fr) minmax(150px,1fr) minmax(110px,.8fr) auto;gap:16px;align-items:center;padding:14px 20px;border-top:1px solid var(--border)}
@@ -488,6 +493,28 @@ dl.facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;ma
 
 const SCRIPT = `
 document.addEventListener("click",e=>{const b=e.target.closest("[data-cmd]");if(!b)return;navigator.clipboard.writeText(b.dataset.cmd);b.textContent="Copied ✓";setTimeout(()=>b.textContent=b.dataset.label,1500)});
+
+// Long lists show the first items and a "Show all" toggle; list cards can be collapsed (state kept per card title).
+const LIMIT=5,closed=new Set(JSON.parse(localStorage.getItem("collapsed-cards")||"[]"));
+document.querySelectorAll("main section.card").forEach(card=>{
+  const head=card.querySelector(":scope>.card-head"),list=card.querySelector(":scope>ul.rows,:scope>ul.sessions");
+  if(!head||!list)return;
+  const items=[...list.children];
+  if(items.length>LIMIT+1){
+    items.slice(LIMIT).forEach(li=>li.hidden=true);
+    const more=document.createElement("button");more.type="button";more.className="btn sm more-btn";
+    const label=()=>more.textContent=more.dataset.open?"Show fewer":"Show all "+items.length;
+    more.onclick=()=>{more.dataset.open=more.dataset.open?"":"1";items.slice(LIMIT).forEach(li=>li.hidden=!more.dataset.open);label()};
+    label();list.after(more);
+  }
+  if(!head.querySelector(".meta")){const n=document.createElement("span");n.className="meta num";n.textContent=items.length;head.append(n)}
+  const key=head.querySelector("h2")?.textContent.trim();if(!key)return;
+  const btn=document.createElement("button");btn.type="button";btn.className="collapse";
+  const set=(c)=>{card.classList.toggle("collapsed",c);btn.setAttribute("aria-expanded",String(!c));btn.setAttribute("aria-label",(c?"Expand ":"Collapse ")+key)};
+  btn.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
+  btn.onclick=()=>{const c=!card.classList.contains("collapsed");set(c);c?closed.add(key):closed.delete(key);localStorage.setItem("collapsed-cards",JSON.stringify([...closed]))};
+  head.append(btn);set(closed.has(key));
+});
 const tbl=document.querySelector("#tasks");if(tbl){
   const q=document.querySelector("#q"),area=document.querySelector("#area"),shown=document.querySelector("#shown");
   const off=new Set(JSON.parse(localStorage.getItem("hidden-status")||'["done","out"]'));
