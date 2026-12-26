@@ -523,7 +523,17 @@ dl.facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;ma
 .card-head .meta+.collapse{margin-left:8px}.card-head h2+.collapse{margin-left:auto}.card-head h2+.meta{margin-left:auto}
 .collapsed .collapse svg{transform:rotate(-90deg)}.collapsed>:not(.card-head){display:none}.collapsed>.card-head{margin-bottom:0}
 .more-btn{margin-top:12px}
-.loose{border-top:1px solid var(--border);padding-top:4px}.loose h3{margin:12px 0 4px;font-size:13px;font-weight:500;color:var(--fg-muted)}.loose .epic-tasks{margin-left:0}
+.work-item{border-top:1px solid var(--border)}.work-item:first-child{border-top:0}
+.work-item>summary,.work-item.plain{display:grid;grid-template-columns:minmax(0,1fr) auto 160px;align-items:center;gap:12px;padding:12px 0;min-height:48px;list-style:none;cursor:pointer}
+.work-item.plain{cursor:default}.work-item>summary::before{display:none}
+.work-name{display:flex;align-items:center;gap:8px;min-width:0;font-weight:600}.work-item.closed .work-name{color:var(--fg-muted);font-weight:500}
+.work-item>summary .work-name::before{content:"›";color:var(--fg-muted);display:inline-block;width:10px;transition:transform var(--fast) var(--ease)}.work-item[open]>summary .work-name::before{transform:rotate(90deg)}
+.work-item.plain .work-name::before{content:"";width:10px}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:var(--pill);font-size:12px;font-weight:600;flex:none}
+.epic-tag{background:var(--fg);color:var(--bg)}
+.subtasks li{display:flex;align-items:center;gap:10px}.subtasks li i{width:8px;height:8px;border-radius:50%;flex:none}.subtasks .st{min-width:76px;text-align:right}.subtasks li.closed>.grow{color:var(--fg-muted)}
+.work-item .epic-goal{margin:-4px 0 8px 18px}.work-item .epic-tasks{margin:0 0 12px 18px}.work-item>.subtasks{margin:0 0 12px 22px}
+@media (max-width:640px){.work-item>summary,.work-item.plain{grid-template-columns:minmax(0,1fr) auto}.work-item .epic-prog{grid-column:1/-1}}
 .epic{border-top:1px solid var(--border)}.epic:first-of-type{border-top:0}
 .epic>summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto 180px;align-items:center;gap:12px;padding:12px 0;min-height:48px}
 .epic>summary::before{grid-column:1}.epic-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -711,24 +721,29 @@ const taskItem = (t) => t.subtasks?.length
       <ul class="subtasks">${t.subtasks.map((x) => `<li class="${closedCls(x)}" data-tone="${TASK[x.status][1]}">${taskLine(x)}</li>`).join("")}</ul></details></li>`
   : `<li class="${closedCls(t)}" data-tone="${TASK[t.status][1]}">${taskLine(t)}</li>`;
 
+// One list of work items: plain tasks and epics side by side; epics carry an "Epic" tag and expand to their tasks.
 function epicsCard(list, loose = []) {
   if (!list.length && !loose.length) return "";
   const order = ["doing", "blocked", "todo", "done", "out"];
-  const sorted = [...list].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
-  const epic = (e) => {
-    const live = e.tasks.filter((t) => t.status !== "out").length, done = e.counts.done || 0;
-    return `<details class="epic"${e.status === "done" || e.status === "out" ? "" : " open"}>
-      <summary><span class="epic-name">${esc(e.name)}</span>${taskBadge(e.status)}
-        <span class="epic-prog">${live ? `<span class="track"><i style="width:${100 * done / live}%"></i></span><span class="meta num">${done}/${live}</span>` : `<span class="meta">no tasks</span>`}</span></summary>
-      ${e.goal ? `<p class="meta epic-goal">${esc(e.goal)}</p>` : ""}
-      ${e.tasks.length ? `<ul class="epic-tasks">${e.tasks.map(taskItem).join("")}</ul>` : ""}
-    </details>`;
+  const isOpen = (st) => st !== "done" && st !== "out";
+  const prog = (items) => {
+    const live = items.filter((t) => t.status !== "out").length, done = items.filter((t) => t.status === "done").length;
+    return live ? `<span class="track"><i style="width:${100 * done / live}%"></i></span><span class="meta num">${done}/${live}</span>` : "";
   };
-  const active = list.filter((e) => e.status !== "done" && e.status !== "out").length;
-  const looseOpen = loose.filter((t) => t.status !== "done" && t.status !== "out").length;
-  return `<section class="card"><div class="card-head"><h2>Work</h2><span class="meta">${list.length ? `${active} active ${active === 1 ? "epic" : "epics"}` : ""}${list.length && loose.length ? " · " : ""}${loose.length ? `${looseOpen} open ${looseOpen === 1 ? "task" : "tasks"} without epic` : ""}</span></div>
-    ${sorted.map(epic).join("")}
-    ${loose.length ? `<div class="loose"><h3>Tasks without an epic</h3><ul class="epic-tasks">${[...loose].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)).map(taskItem).join("")}</ul></div>` : ""}</section>`;
+  const row = (w) => `<details class="work-item${isOpen(w.status) ? "" : " closed"}"${w.kind === "epic" && isOpen(w.status) || w.status === "doing" || w.status === "blocked" ? " open" : ""}>
+      <summary><span class="work-name">${w.kind === "epic" ? `<span class="tag epic-tag">Epic</span>` : ""}<span class="ellipsis">${esc(w.title)}</span></span>
+        ${taskBadge(w.status)}<span class="epic-prog">${prog(w.children)}</span></summary>
+      ${w.goal ? `<p class="meta epic-goal">${esc(w.goal)}</p>` : ""}
+      ${w.children.length ? `<ul class="${w.kind === "epic" ? "epic-tasks" : "subtasks"}">${w.kind === "epic" ? w.children.map(taskItem).join("") : w.children.map((x) => `<li class="${closedCls(x)}" data-tone="${TASK[x.status][1]}">${taskLine(x)}</li>`).join("")}</ul>` : ""}
+    </details>`;
+  const plain = (t) => `<div class="work-item plain${isOpen(t.status) ? "" : " closed"}"><span class="work-name"><span class="ellipsis">${esc(t.title)}</span></span>${taskBadge(t.status)}<span class="epic-prog"></span></div>`;
+  const items = [
+    ...list.map((e) => ({ kind: "epic", title: e.name, status: e.status, goal: e.goal, children: e.tasks })),
+    ...loose.map((t) => ({ kind: "task", title: t.title, status: t.status, children: t.subtasks || [] })),
+  ].sort((x, y) => order.indexOf(x.status) - order.indexOf(y.status) || (x.kind === "epic" ? -1 : 1));
+  const open = items.filter((w) => isOpen(w.status)).length;
+  return `<section class="card"><div class="card-head"><h2>Work</h2><span class="meta">${open} open${list.length ? ` · ${list.length} ${list.length === 1 ? "epic" : "epics"}` : ""}</span></div>
+    <div class="work">${items.map((w) => w.children.length || w.goal ? row(w) : plain(w)).join("")}</div></section>`;
 }
 
 function renderProject(d) {
