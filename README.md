@@ -3,7 +3,7 @@
 Centraliza proyectos, tareas y contexto de IA entre OpenCode, Copilot CLI y VS Code.
 
 - **OpenCode** como orquestador: sesiones por directorio, worktrees y subagentes, guiado por la skill `orchestrator`.
-- **Basic Memory (MCP)**: registro central y memoria compartida en Markdown (`memory/`), versionada en este repo.
+- **Basic Memory (MCP)**: registro central y memoria compartida en Markdown (`memory/`), versionada en su propio repo git.
 
 ## Estructura
 
