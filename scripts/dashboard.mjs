@@ -241,15 +241,20 @@ function countBy(list, key) {
 }
 
 // ---------- HTML ----------
+// Look: web-v2 DESIGN.md (wemuf) — monochrome first, pill controls, flat bordered surfaces,
+// status by label + colour, tabular figures. Tokens below mirror its tokens.css.
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
-const SESSION = { working: ["Trabajando", "#16a34a"], waiting: ["Parada, abierta", "#d97706"], closed: ["Inactiva", "#6b7280"] };
-const TASK = { todo: ["Por empezar", "#6b7280"], doing: ["En curso", "#2563eb"], blocked: ["Bloqueada", "#dc2626"], done: ["Hecha", "#16a34a"], out: ["Descartada", "#9ca3af"] };
-const ORDER = ["doing", "blocked", "todo", "done", "out"];
-const taskLabel = (s) => (TASK[s] || [s, "#6b7280"]);
-const pill = (s) => { const [l, c] = taskLabel(s); return `<span class="pill" style="--c:${c}">${esc(l)}</span>`; };
 const enc = encodeURIComponent;
+const pct = (n) => `${Number(n).toLocaleString("es-ES", { maximumFractionDigits: 1 })} %`;
+
+const SESSION = { working: ["Trabajando", "success"], waiting: ["Esperando respuesta", "warning"], closed: ["Inactiva", "neutral"] };
+const TASK = { doing: ["En curso", "info"], blocked: ["Bloqueada", "danger"], todo: ["Por empezar", "neutral"], done: ["Hecha", "success"], out: ["Descartada", "muted"] };
+const ORDER = ["doing", "blocked", "todo", "done", "out"];
+const badge = ([label, tone]) => `<span class="badge" data-tone="${tone}"><i></i>${esc(label)}</span>`;
+const taskBadge = (s) => badge(TASK[s] || [s, "neutral"]);
+const sessionBadge = (s) => badge(SESSION[s] || [s, "neutral"]);
 
 // Markdown mínimo: títulos, listas, tablas, bloques de código, enlaces, negrita y código en línea.
 function md(text) {
@@ -266,7 +271,7 @@ function md(text) {
       while (++i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i]);
       out.push(`<pre>${esc(buf.join("\n"))}</pre>`);
     } else if (/^#{1,6} /.test(l)) {
-      const n = Math.min(l.match(/^#+/)[0].length + 1, 6);
+      const n = Math.min(l.match(/^#+/)[0].length + 2, 6);
       out.push(`<h${n}>${inline(l.replace(/^#+ /, ""))}</h${n}>`);
     } else if (/^\|/.test(l)) {
       const rows = [];
@@ -274,7 +279,8 @@ function md(text) {
       i--;
       const cells = (r) => r.split("|").slice(1, -1).map((c) => c.trim());
       const body = rows.filter((r) => !/^\|[\s:|-]+\|$/.test(r));
-      out.push(`<div class="scroll"><table>${body.map((r, k) => `<tr>${cells(r).map((c) => k ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`).join("")}</tr>`).join("")}</table></div>`);
+      const num = (c) => /^[\d.,%\s—-]+$/.test(c) ? ' class="num"' : "";
+      out.push(`<div class="frame"><table>${body.map((r, k) => `<tr>${cells(r).map((c) => k ? `<td${num(c)}>${inline(c)}</td>` : `<th>${inline(c)}</th>`).join("")}</tr>`).join("")}</table></div>`);
     } else if (/^\s*[-*] /.test(l)) {
       const items = [];
       while (i < lines.length && /^\s*([-*] |\s{2,}\S)/.test(lines[i])) {
@@ -293,167 +299,262 @@ function md(text) {
   return out.join("\n");
 }
 
-function sparkline(hist) {
-  if (hist.length < 2) return "";
-  const W = 640, H = 140, P = 24;
-  const t0 = Date.parse(hist[0].date), t1 = Date.parse(hist.at(-1).date) || t0 + 1;
-  const min = Math.max(0, Math.floor(Math.min(...hist.map((h) => Math.min(h.tickets, h.parity))) / 10) * 10);
-  const x = (h) => P + (W - 2 * P) * ((Date.parse(h.date) - t0) / (t1 - t0 || 1));
-  const y = (v) => H - P - (H - 2 * P) * ((v - min) / (100 - min || 1));
-  const line = (k, c) => `<polyline fill="none" stroke="${c}" stroke-width="2" points="${hist.map((h) => `${x(h).toFixed(1)},${y(h[k]).toFixed(1)}`).join(" ")}"/>`;
-  const last = hist.at(-1);
-  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img">
-    <line x1="${P}" x2="${W - P}" y1="${y(100)}" y2="${y(100)}" stroke="#e5e7eb"/><text x="2" y="${y(100) + 4}">100</text>
-    <line x1="${P}" x2="${W - P}" y1="${y(min)}" y2="${y(min)}" stroke="#e5e7eb"/><text x="2" y="${y(min) + 4}">${min}</text>
-    ${line("tickets", "#2563eb")}${line("parity", "#16a34a")}
-    <text x="${P}" y="${H - 4}">${esc(hist[0].date.slice(0, 10))}</text>
-    <text x="${W - P}" y="${H - 4}" text-anchor="end">${esc(last.date.slice(0, 16).replace("T", " "))}</text>
-  </svg>
-  <div class="legend"><span style="--c:#2563eb">Tareas ${last.tickets.toFixed(1)}%</span><span style="--c:#16a34a">Paridad ${last.parity.toFixed(1)}%</span><span class="muted">${hist.length} mediciones</span></div>`;
+function chart(hist) {
+  if (hist.length < 2) return `<p class="empty">Aún no hay historial: aparece cuando el proyecto genera mediciones.</p>`;
+  const W = 720, H = 200, L = 40, R = 12, T = 12, B = 28;
+  const t0 = Date.parse(hist[0].date), t1 = Date.parse(hist.at(-1).date);
+  const lo = Math.max(0, Math.floor(Math.min(...hist.map((h) => Math.min(h.tickets, h.parity))) / 10) * 10);
+  const x = (h) => L + (W - L - R) * ((Date.parse(h.date) - t0) / (t1 - t0 || 1));
+  const y = (v) => T + (H - T - B) * (1 - (v - lo) / (100 - lo || 1));
+  const ticks = [lo, Math.round((lo + 100) / 2), 100];
+  const path = (k) => hist.map((h, i) => `${i ? "L" : "M"}${x(h).toFixed(1)},${y(h[k]).toFixed(1)}`).join("");
+  const day = (d) => new Date(d).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+  const last = hist.at(-1), first = hist[0];
+  return `<figure class="chart">
+    <div class="legend"><span data-s="a">Tareas hechas (informe) <b>${pct(last.tickets)}</b></span><span data-s="b">Paridad <b>${pct(last.parity)}</b></span></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución desde ${day(first.date)}: tareas de ${pct(first.tickets)} a ${pct(last.tickets)}, paridad de ${pct(first.parity)} a ${pct(last.parity)}">
+      ${ticks.map((v) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
+      <path class="s-b" d="${path("parity")}"/><path class="s-a" d="${path("tickets")}"/>
+      <circle class="s-a" cx="${x(last)}" cy="${y(last.tickets)}" r="3.5"/><circle class="s-b" cx="${x(last)}" cy="${y(last.parity)}" r="3.5"/>
+      <text x="${L}" y="${H - 6}">${day(first.date)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${day(last.date)}</text>
+    </svg>
+    <figcaption>${hist.length} mediciones, una por cada merge.</figcaption>
+  </figure>`;
 }
 
-const bars = (list) => list.map((b) => `<div class="bar"><span>${esc(b.label)}</span><div><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div>`).join("");
+const meter = (b) => `<div class="meter"><span>${esc(b.label)}</span><div class="track"><i style="width:${b.pct}%"></i></div><b class="num">${pct(b.pct)}</b></div>`;
+const copyBtn = (cmd, label = "Copiar comando") => `<button type="button" class="btn" data-cmd="${esc(cmd)}" data-label="${esc(label)}">${esc(label)}</button>`;
 
-const sessionRow = (s) => `<div class="sess"><span class="dot" style="background:${SESSION[s.state][1]}"></span>
-  <b>${SESSION[s.state][0]}</b> · ${esc(s.tool)} «${esc(s.title)}» · ${ago(s.updated)}
-  ${s.last ? `<p class="last">${esc(s.last.slice(0, 400))}</p>` : ""}
-  <button data-cmd="${esc(s.resume)}">Copiar comando para retomar</button></div>`;
+const sessionRow = (s) => `<li class="session">
+  <div class="session-head">${sessionBadge(s.state)}<span class="meta">${esc(s.tool)} · ${ago(s.updated)}</span></div>
+  <div class="session-title">${esc(s.title)}</div>
+  ${s.last ? `<p class="quote">${esc(s.last.slice(0, 320))}${s.last.length > 320 ? "…" : ""}</p>` : ""}
+  ${copyBtn(s.resume, "Copiar comando para retomar")}
+</li>`;
+
+const commitRows = (list) => list.length
+  ? `<ul class="rows">${list.map((c) => `<li><code>${esc(c.hash)}</code><span class="grow">${esc(c.subject)}</span><span class="meta num">${ago(c.time)}</span></li>`).join("")}</ul>`
+  : `<p class="empty">Sin commits.</p>`;
 
 const CSS = `
-:root{--bg:#f4f5f7;--card:#fff;--fg:#111827;--muted:#6b7280;--line:#e5e7eb;--accent:#2563eb}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b21;--fg:#e5e7eb;--muted:#9ca3af;--line:#2a2e36;--accent:#60a5fa}}
-*{box-sizing:border-box}body{font:15px/1.45 system-ui,sans-serif;margin:0;background:var(--bg);color:var(--fg)}
-header{display:flex;gap:12px;align-items:baseline;padding:16px 24px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2}
-header h1{margin:0;font-size:20px}header nav a{margin-right:10px}main{padding:20px 24px;max-width:1400px}
-a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
-.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(420px,1fr))}
-.cols{display:grid;gap:16px;grid-template-columns:2fr 1fr}@media (max-width:1000px){.cols{grid-template-columns:1fr}}
-.card{background:var(--card);border-radius:10px;padding:16px;box-shadow:0 1px 3px #0002;margin-bottom:16px;min-width:0}
-h2{margin:0 0 6px;font-size:18px}h3{font-size:15px;margin:14px 0 6px}.tag{font-size:12px;font-weight:normal;background:var(--line);border-radius:6px;padding:2px 6px}
-.muted{color:var(--muted);font-size:13px}.bar{display:grid;grid-template-columns:150px 1fr 56px;align-items:center;gap:8px;margin:6px 0}
-.bar div{background:var(--line);border-radius:4px;height:10px}.bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
-.sess{margin-top:10px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
-.last{background:var(--bg);border-left:3px solid var(--line);padding:6px 8px;margin:6px 0;font-size:13px;white-space:pre-wrap}
-button,select,input{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:4px 10px}button{cursor:pointer}
-.pill{display:inline-block;font-size:12px;border-radius:999px;padding:1px 8px;color:#fff;background:var(--c);white-space:nowrap}
-.counts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.counts .pill{cursor:pointer;opacity:.95}.counts .pill.off{opacity:.3}
-table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-weight:600}tr.task:hover{background:var(--bg)}.scroll{overflow-x:auto}
-pre{background:var(--bg);padding:10px;border-radius:6px;overflow-x:auto;font-size:12px}code{font-size:12px;background:var(--bg);padding:1px 4px;border-radius:4px}
-details>summary{cursor:pointer;font-weight:600;margin:4px 0}.chart{width:100%;height:auto}.chart text{font-size:11px;fill:var(--muted)}
-.legend{display:flex;gap:14px;font-size:13px}.legend span:not(.muted)::before{content:"";display:inline-block;width:10px;height:3px;background:var(--c);margin-right:5px;vertical-align:middle}
-.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.note h2{font-size:16px}.note h3{font-size:14px}
-dl{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;margin:0}dt{color:var(--muted)}dd{margin:0}
-.alert{border-left:4px solid #d97706}`;
+@font-face{font-family:Geist;src:url(/assets/fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--bg:#f6f6f6;--surface:#fff;--surface-muted:#eee;--border:#e2e2e2;--border-strong:#858585;--fg:#000;--fg-muted:#5e5e5e;
+--accent:#000;--accent-fg:#fff;--ring:#000;--success:#0e7a3e;--warning:#9a5b00;--danger:#c4271d;--info:#1e62e0;--neutral:#6b6b6b;
+--r-sm:8px;--r-md:12px;--r-lg:16px;--pill:999px;--fast:120ms;--ease:cubic-bezier(.2,0,0,1)}
+@media (prefers-color-scheme:dark){:root{--bg:#0a0a0a;--surface:#161616;--surface-muted:#232323;--border:#2e2e2e;--border-strong:#737373;--fg:#fff;--fg-muted:#a6a6a6;
+--accent:#fff;--accent-fg:#000;--ring:#fff;--success:#3cc77a;--warning:#f2a93b;--danger:#ff6b5e;--info:#6aa1ff;--neutral:#9e9e9e}}
+@media (prefers-reduced-motion:reduce){:root{--fast:0ms}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 14px/20px Geist,system-ui,sans-serif;font-feature-settings:"ss01"}
+a{color:inherit;text-underline-offset:3px}a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:8px;background:var(--surface);padding:8px 12px;border-radius:var(--pill);z-index:9}
+.topbar{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--border)}
+.topbar-in,.page{max-width:1280px;margin:0 auto;padding:0 32px}
+.topbar-in{display:flex;align-items:center;gap:16px;height:56px}
+.brand{font-weight:700;font-size:16px;text-decoration:none;white-space:nowrap}
+.crumbs{display:flex;gap:4px;align-items:center;min-width:0;overflow:hidden}
+.crumbs a{padding:6px 12px;border-radius:var(--pill);text-decoration:none;color:var(--fg-muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumbs a:hover{background:var(--surface-muted);color:var(--fg)}.crumbs a[aria-current]{color:var(--fg);background:var(--surface-muted)}
+.stamp{margin-left:auto;color:var(--fg-muted);font-size:13px;white-space:nowrap}
+.page{padding-top:24px;padding-bottom:48px}
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;margin-bottom:24px}
+.page-head h1{margin:0;font-size:24px;line-height:32px;font-weight:700}
+.page-head>div:first-child{flex:1 1 480px;min-width:0}.page-head p{margin:4px 0 0;color:var(--fg-muted);overflow-wrap:anywhere}.page-head .actions{margin-left:auto;display:flex;gap:8px}
+h2{margin:0;font-size:16px;line-height:24px;font-weight:600}h3{margin:16px 0 8px;font-size:14px;font-weight:600}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:20px;min-width:0}
+.card+.card{margin-top:24px}.card-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}.card-head .meta{margin-left:auto}
+.stack>*+*{margin-top:24px}.stack>*,.layout>*{min-width:0}.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+.projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:24px;align-items:start}
+.meta{color:var(--fg-muted);font-size:13px;line-height:18px;font-weight:500}.muted{color:var(--fg-muted)}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+code{font:13px/18px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface-muted);padding:2px 6px;border-radius:6px}
+pre{font:13px/20px ui-monospace,Menlo,monospace;background:var(--surface-muted);padding:12px;border-radius:var(--r-sm);overflow:auto}
+.badge{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:var(--pill);background:var(--surface-muted);font-size:13px;font-weight:500;white-space:nowrap}
+.badge i{width:8px;height:8px;border-radius:50%;background:var(--tone)}
+[data-tone=success]{--tone:var(--success)}[data-tone=warning]{--tone:var(--warning)}[data-tone=danger]{--tone:var(--danger)}
+[data-tone=info]{--tone:var(--info)}[data-tone=neutral]{--tone:var(--neutral)}[data-tone=muted]{--tone:var(--border-strong)}
+.btn,.chip,.field{font:500 14px/20px inherit;font-family:inherit;color:var(--fg);height:40px;border-radius:var(--pill);border:0;padding:0 16px;cursor:pointer;transition:background var(--fast) var(--ease)}
+.btn{background:var(--surface-muted)}.btn:hover{background:var(--border)}.btn.primary{background:var(--accent);color:var(--accent-fg)}
+.btn.sm{height:32px;padding:0 12px;font-size:13px}
+.field{background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-md);cursor:text}select.field{cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);height:36px}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--tone)}.chip b{font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{background:var(--surface-muted);border-color:var(--fg)}.chip[aria-pressed=false]{color:var(--fg-muted)}.chip[aria-pressed=false] i{background:var(--border-strong)}.chip[aria-pressed=false]:hover{background:var(--surface-muted)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface)}
+.kpi{padding:16px 20px}.kpi+.kpi{border-left:1px solid var(--border)}.kpi .meta{display:block}
+.kpi b{display:block;font-size:32px;line-height:40px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}.kpi small{color:var(--fg-muted)}
+.meter{display:grid;grid-template-columns:150px 1fr 64px;gap:12px;align-items:center;margin:8px 0}
+.track{height:8px;border-radius:var(--pill);background:var(--surface-muted);overflow:hidden}.track i{display:block;height:100%;background:var(--fg);border-radius:var(--pill)}
+.counts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.rows{list-style:none;margin:0;padding:0}.rows li{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--border)}
+.rows li:first-child{border-top:0}.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.session{list-style:none;padding:12px 0;border-top:1px solid var(--border)}.session:first-child{border-top:0;padding-top:0}
+.sessions{margin:0;padding:0}.session-head{display:flex;align-items:center;gap:8px}.session-title{font-weight:600;margin:8px 0}
+.quote{margin:0 0 12px;padding:8px 12px;border-radius:var(--r-sm);background:var(--surface-muted);color:var(--fg-muted);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pending{margin:4px 0 0;padding-left:18px}.pending li{margin:4px 0}
+.foot{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:16px;padding-top:12px;border-top:1px solid var(--border)}
+.more{display:inline-flex;align-items:center;gap:6px;font-weight:500;text-decoration:none;height:40px}.more:hover{text-decoration:underline}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:16px 0}.toolbar .field{min-width:0}
+.frame{overflow:auto;border:1px solid var(--border);border-radius:var(--r-md);max-width:100%}
+table{border-collapse:collapse;width:100%}
+th{position:sticky;top:0;background:var(--surface-muted);text-align:left;font-size:13px;line-height:16px;font-weight:500;color:var(--fg-muted);padding:10px 16px;white-space:nowrap}
+td{padding:12px 16px;border-top:1px solid var(--border);vertical-align:top}
+tbody tr:hover{background:var(--surface-muted)}td a.row-link{text-decoration:none;font-weight:500}td a.row-link:hover{text-decoration:underline}
+.tasks .frame{max-height:640px}.id{white-space:nowrap}
+.empty{color:var(--fg-muted);margin:0}
+.chart{margin:0}.chart svg{width:100%;height:auto;display:block}.chart text{font:13px Geist,sans-serif;fill:var(--fg-muted)}
+.chart .grid{stroke:var(--border)}.chart path{fill:none;stroke-width:2;stroke-linejoin:round}
+.chart .s-a{stroke:var(--fg)}.chart circle.s-a{fill:var(--fg)}.chart .s-b{stroke:var(--fg-muted);stroke-dasharray:5 4}.chart circle.s-b{fill:var(--fg-muted);stroke:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 20px;margin-bottom:8px;font-size:13px}.legend span{white-space:nowrap}.legend span::before{content:"";display:inline-block;width:16px;height:0;border-top:2px solid var(--fg);margin-right:8px;vertical-align:middle}
+.legend [data-s=b]::before{border-top:2px dashed var(--fg-muted)}.chart figcaption{margin-top:4px}
+.prose{overflow-wrap:anywhere}.prose h3,.prose h4,.prose h5{margin:20px 0 8px;font-size:14px;font-weight:600}.prose ul{padding-left:18px}.prose li{margin:4px 0}.prose p{margin:8px 0}
+.prose .frame{margin:12px 0}details>summary{cursor:pointer;font-weight:600;list-style:none;display:flex;align-items:center;gap:8px;min-height:40px}
+details>summary::before{content:"›";display:inline-block;transition:transform var(--fast) var(--ease)}details[open]>summary::before{transform:rotate(90deg)}
+dl.facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;margin:0}dl.facts dt{color:var(--fg-muted);font-size:13px;font-weight:500;padding-top:2px}dl.facts dd{margin:0;overflow-wrap:anywhere}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.alert{border-left:4px solid var(--warning)}
+@media (max-width:1100px){.layout{grid-template-columns:1fr}}
+@media (max-width:768px){.page-head>div:first-child{flex-basis:100%}.card-head{flex-wrap:wrap}.card-head .meta{margin-left:0}.topbar-in,.page{padding:0 16px}.page{padding-top:16px}.stamp{display:none}
+.projects{grid-template-columns:1fr;gap:16px}.kpis{grid-template-columns:repeat(2,1fr)}.kpi:nth-child(3){border-left:0}.kpi:nth-child(n+3){border-top:1px solid var(--border)}
+.meter{grid-template-columns:1fr 64px}.meter span{grid-column:1/-1}.card{padding:16px}.card+.card,.stack>*+*{margin-top:16px}
+.toolbar .field{flex:1 1 100%}dl.facts{grid-template-columns:1fr;gap:4px}dl.facts dd{margin-bottom:8px}
+.page-head .actions{margin-left:0}.hide-sm{display:none}}`;
 
 const SCRIPT = `
-document.addEventListener("click",e=>{const c=e.target.dataset?.cmd;if(!c)return;navigator.clipboard.writeText(c);const t=e.target.textContent;e.target.textContent="Copiado ✓";setTimeout(()=>e.target.textContent=t,1500)});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-cmd]");if(!b)return;navigator.clipboard.writeText(b.dataset.cmd);b.textContent="Copiado ✓";setTimeout(()=>b.textContent=b.dataset.label,1500)});
 const tbl=document.querySelector("#tasks");if(tbl){
-  const q=document.querySelector("#q"),area=document.querySelector("#area"),off=new Set(JSON.parse(localStorage.getItem("off")||'["done","out"]'));
-  const pills=document.querySelectorAll(".counts .pill[data-s]");
-  const apply=()=>{const s=q.value.toLowerCase(),a=area.value;let n=0;
-    tbl.querySelectorAll("tr.task").forEach(r=>{const ok=!off.has(r.dataset.s)&&(!a||r.dataset.a===a)&&(!s||r.textContent.toLowerCase().includes(s));r.hidden=!ok;n+=ok});
-    pills.forEach(p=>p.classList.toggle("off",off.has(p.dataset.s)));document.querySelector("#shown").textContent=n;localStorage.setItem("off",JSON.stringify([...off]))};
-  pills.forEach(p=>p.onclick=()=>{off.has(p.dataset.s)?off.delete(p.dataset.s):off.add(p.dataset.s);apply()});
+  const q=document.querySelector("#q"),area=document.querySelector("#area"),shown=document.querySelector("#shown");
+  const off=new Set(JSON.parse(localStorage.getItem("hidden-status")||'["done","out"]'));
+  const chips=document.querySelectorAll("[data-status]");
+  const apply=()=>{const s=q.value.trim().toLowerCase(),a=area.value;let n=0;
+    tbl.querySelectorAll("tbody tr").forEach(r=>{const ok=!off.has(r.dataset.s)&&(!a||r.dataset.a===a)&&(!s||r.textContent.toLowerCase().includes(s));r.hidden=!ok;n+=ok});
+    chips.forEach(c=>c.setAttribute("aria-pressed",!off.has(c.dataset.status)));
+    shown.textContent=n;document.querySelector("#none").hidden=n>0;localStorage.setItem("hidden-status",JSON.stringify([...off]))};
+  chips.forEach(c=>c.onclick=()=>{off.has(c.dataset.status)?off.delete(c.dataset.status):off.add(c.dataset.status);apply()});
   q.oninput=apply;area.onchange=apply;apply();}`;
 
 function page(title, body, { crumbs = [], refresh = 60 } = {}) {
-  return `<!doctype html><html lang="es"><meta charset="utf-8">${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ""}
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${CSS}</style>
-<header><h1>${esc(title)}</h1><nav><a href="/">Proyectos</a>${crumbs.map(([h, t]) => `› <a href="${h}">${esc(t)}</a>`).join(" ")}</nav>
-<span class="muted" style="margin-left:auto">actualizado ${new Date().toLocaleTimeString("es-ES")}</span></header>
-<main>${body}</main><script>${SCRIPT}</script></html>`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8">${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ""}
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>${esc(title)} · Proyectos IA</title><link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin><style>${CSS}</style></head>
+<body><a class="skip" href="#main">Saltar al contenido</a>
+<header class="topbar"><div class="topbar-in"><a class="brand" href="/">Proyectos IA</a>
+<nav class="crumbs" aria-label="Ruta">${crumbs.map(([h, t], i) => `<a href="${h}"${i === crumbs.length - 1 ? ' aria-current="page"' : ""}>${esc(t)}</a>`).join("")}</nav>
+<span class="stamp">Actualizado ${new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span></div></header>
+<main id="main" class="page">${body}</main><script>${SCRIPT}</script></body></html>`;
 }
 
 function renderHome(projects) {
   const alerts = projects.flatMap((p) => p.sessions.filter((s) => s.state === "waiting").map((s) => ({ p, s })));
   const activity = projects.flatMap((p) => p.sessions.map((s) => ({ p, s }))).sort((a, b) => b.s.updated - a.s.updated).slice(0, 8);
   const card = (p) => {
-    const counts = ORDER.filter((s) => p.taskCounts[s]).map((s) => `${pill(s)} ${p.taskCounts[s]}`).join(" ");
-    return `<section class="card">
-      <h2><a href="/p/${enc(p.name)}">${esc(p.name)}</a> <span class="tag">${esc(p.status)}</span></h2>
-      <div class="muted">${esc(p.dir)}${p.exists ? "" : " — <b>no existe</b>"}</div>
-      ${bars(p.progress)}
+    const counts = ORDER.filter((s) => p.taskCounts[s] && s !== "out" && s !== "done").map((s) => `<span class="badge" data-tone="${TASK[s][1]}"><i></i>${TASK[s][0]} <b class="num">${p.taskCounts[s]}</b></span>`).join("");
+    const s = p.sessions[0];
+    return `<article class="card">
+      <div class="card-head"><h2><a href="/p/${enc(p.name)}">${esc(p.name)}</a></h2><span class="meta">${esc(p.status)}</span></div>
+      ${p.progress.map(meter).join("")}
       ${counts ? `<div class="counts">${counts}</div>` : ""}
-      ${p.sessions[0] ? sessionRow(p.sessions[0]) : `<div class="muted">Sin sesiones</div>`}
-      ${p.pending.length ? `<h3>Pendiente</h3><ul>${p.pending.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-      ${p.git ? `<div class="muted">Rama <b>${esc(p.git.branch)}</b> · ${p.git.dirty} cambios sin guardar · ${p.git.worktrees} copias de trabajo</div>` : ""}
-      <p><a href="/p/${enc(p.name)}">Ver detalle →</a></p>
-    </section>`;
+      ${s ? `<ul class="sessions">${sessionRow(s)}</ul>` : `<p class="empty">Sin sesiones registradas.</p>`}
+      ${p.pending.length ? `<h3>Pendiente</h3><ul class="pending">${p.pending.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      <div class="foot meta"><span>${esc(p.dir.replace(os.homedir(), "~"))}${p.exists ? "" : " · no existe"}</span>
+        ${p.git ? `<span>Rama ${esc(p.git.branch)}</span><span>${p.git.dirty ? `${p.git.dirty} cambios sin guardar` : "Sin cambios pendientes"}</span>` : ""}</div>
+      <a class="more" href="/p/${enc(p.name)}">Ver proyecto →</a>
+    </article>`;
   };
-  return page("Proyectos IA", `
-    ${alerts.length ? `<div class="card alert"><b>Esperando tu respuesta</b><ul>${alerts.map(({ p, s }) => `<li>${esc(p.name)}: «${esc(s.title)}» parada ${ago(s.updated)}</li>`).join("")}</ul></div>` : ""}
-    <div class="grid">${projects.map(card).join("")}</div>
-    <div class="card"><b>Actividad reciente</b><ul>${activity.map(({ p, s }) => `<li>${ago(s.updated)} · <a href="/p/${enc(p.name)}">${esc(p.name)}</a> · ${esc(s.tool)} «${esc(s.title)}»</li>`).join("")}</ul></div>`);
+  return page("Proyectos", `
+    <div class="page-head"><div><h1>Proyectos</h1><p>Qué tienes en marcha y cómo retomarlo.</p></div></div>
+    ${alerts.length ? `<section class="card alert" aria-live="polite"><h2>Esperando tu respuesta</h2><ul class="rows">${alerts.map(({ p, s }) => `<li><a href="/p/${enc(p.name)}">${esc(p.name)}</a><span class="grow">«${esc(s.title)}»</span><span class="meta">parada ${ago(s.updated)}</span></li>`).join("")}</ul></section><div style="height:24px"></div>` : ""}
+    <div class="projects">${projects.map(card).join("") || `<p class="empty">No hay proyectos en memory/index.md.</p>`}</div>
+    <section class="card" style="margin-top:24px"><div class="card-head"><h2>Actividad reciente</h2></div>
+      ${activity.length ? `<ul class="rows">${activity.map(({ p, s }) => `<li><a href="/p/${enc(p.name)}">${esc(p.name)}</a><span class="grow muted">${esc(s.tool)} · ${esc(s.title)}</span><span class="meta num">${ago(s.updated)}</span></li>`).join("")}</ul>` : `<p class="empty">Sin actividad.</p>`}
+    </section>`, { crumbs: [["/", "Proyectos"]] });
 }
 
 function renderProject(d) {
   const counts = countBy(d.tasks, "status");
   const areas = [...new Set(d.tasks.map((t) => t.area))].sort();
   const sorted = [...d.tasks].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || a.id.localeCompare(b.id));
-  const taskTable = d.tasks.length ? `<section class="card">
-    <h2>Tareas <span class="muted">(<span id="shown"></span> de ${d.tasks.length} visibles)</span></h2>
-    <div class="counts">${ORDER.filter((s) => counts[s]).map((s) => { const [l, c] = taskLabel(s); return `<span class="pill" data-s="${s}" style="--c:${c}">${esc(l)} ${counts[s]}</span>`; }).join("")}</div>
-    <div class="filters"><input id="q" placeholder="Buscar id o título…" size="30">
-      <select id="area"><option value="">Todas las áreas</option>${areas.map((a) => `<option>${esc(a)}</option>`).join("")}</select>
-      <span class="muted">Pulsa un estado para mostrarlo u ocultarlo</span></div>
-    <div class="scroll"><table id="tasks"><tr><th>Estado</th><th>Id</th><th>Título</th><th>Depende de</th></tr>
-    ${sorted.map((t) => `<tr class="task" data-s="${esc(t.status)}" data-a="${esc(t.area)}"><td>${pill(t.status)}</td>
-      <td><a href="/p/${enc(d.name)}/t/${enc(t.id)}"><code>${esc(t.id)}</code></a></td><td>${esc(t.title)}</td>
-      <td class="muted">${t.depends.map((x) => esc(x)).join(", ")}</td></tr>`).join("")}
-    </table></div></section>` : `<section class="card muted">Sin tareas: añade <code>- **Tareas:** ruta/*.yaml</code> a la nota del proyecto.</section>`;
+  const live = d.tasks.filter((t) => t.status !== "out").length;
+  const kpis = d.tasks.length ? `<section class="kpis" aria-label="Resumen">
+    <div class="kpi"><span class="meta">Tareas hechas</span><b>${counts.done || 0}<small> / ${live}</small></b><span class="meta">${pct(100 * (counts.done || 0) / (live || 1))}</span></div>
+    <div class="kpi"><span class="meta">Paridad</span><b>${d.progress[1] ? pct(d.progress[1].pct) : "—"}</b><span class="meta">rutas que coinciden</span></div>
+    <div class="kpi"><span class="meta">En curso</span><b>${counts.doing || 0}</b><span class="meta">${counts.todo || 0} por empezar</span></div>
+    <div class="kpi"><span class="meta">Bloqueadas</span><b>${counts.blocked || 0}</b><span class="meta">necesitan decisión</span></div>
+  </section>` : "";
+
+  const table = d.tasks.length ? `<section class="card tasks">
+    <div class="card-head"><h2>Tareas</h2><span class="meta"><span id="shown" class="num">${d.tasks.length}</span> de ${d.tasks.length}</span></div>
+    <div class="chips" role="group" aria-label="Estados visibles">${ORDER.filter((s) => counts[s]).map((s) => `<button type="button" class="chip" data-status="${s}" data-tone="${TASK[s][1]}" aria-pressed="true"><i></i>${TASK[s][0]} <b>${counts[s]}</b></button>`).join("")}</div>
+    <div class="toolbar"><input id="q" class="field" type="search" placeholder="Buscar por id o título" aria-label="Buscar tareas" style="flex:1 1 280px">
+      <select id="area" class="field" aria-label="Área"><option value="">Todas las áreas</option>${areas.map((a) => `<option>${esc(a)}</option>`).join("")}</select></div>
+    <div class="frame"><table id="tasks"><thead><tr><th>Tarea</th><th>Estado</th><th class="hide-sm">Depende de</th></tr></thead><tbody>
+    ${sorted.map((t) => `<tr data-s="${esc(t.status)}" data-a="${esc(t.area)}">
+      <td><a class="row-link" href="/p/${enc(d.name)}/t/${enc(t.id)}">${esc(t.title)}</a><div class="meta id">${esc(t.id)}</div></td>
+      <td>${taskBadge(t.status)}</td><td class="hide-sm meta">${t.depends.length ? t.depends.map(esc).join(", ") : "—"}</td></tr>`).join("")}
+    </tbody></table><p id="none" class="empty" style="padding:16px" hidden>Ninguna tarea coincide con los filtros.</p></div>
+  </section>` : `<section class="card"><h2>Tareas</h2><p class="empty">Este proyecto no declara tareas. Añade <code>- **Tareas:** ruta/*.yaml</code> a su nota.</p></section>`;
 
   return page(d.name, `
-    <div class="muted" style="margin-bottom:12px">${esc(d.dir)} · <span class="tag">${esc(d.status)}</span>
-      ${d.git ? ` · rama <b>${esc(d.git.branch)}</b> · ${d.git.dirty} cambios sin guardar · ${d.git.worktrees} copias de trabajo` : ""}</div>
-    <div class="cols"><div>
-      ${d.progress.length || d.history.length ? `<section class="card"><h2>Progreso</h2>${bars(d.progress)}${sparkline(d.history)}</section>` : ""}
-      ${taskTable}
-      ${d.report ? `<section class="card"><details><summary>Informe completo (${esc(d.report.file)})</summary><div class="note">${md(d.report.text)}</div></details></section>` : ""}
-    </div><div>
-      <section class="card"><h2>Sesiones</h2>${d.sessions.length ? d.sessions.map(sessionRow).join("") : `<div class="muted">Sin sesiones</div>`}</section>
-      <section class="card"><h2>Últimos commits</h2>${d.commits.length ? `<table>${d.commits.map((c) => `<tr><td class="muted">${ago(c.time)}</td><td><code>${esc(c.hash)}</code> ${esc(c.subject)}</td></tr>`).join("")}</table>` : `<div class="muted">Sin commits</div>`}</section>
-      <section class="card note"><h2>Nota del proyecto</h2>${md(d.note)}</section>
-    </div></div>`, { crumbs: [[`/p/${enc(d.name)}`, d.name]] });
+    <div class="page-head"><div><h1>${esc(d.name)}</h1>
+      <p>${esc(d.status)} · ${esc(d.dir.replace(os.homedir(), "~"))}${d.git ? ` · rama ${esc(d.git.branch)} · ${d.git.dirty ? `${d.git.dirty} cambios sin guardar` : "sin cambios pendientes"}` : ""}</p></div>
+      ${d.sessions[0] ? `<div class="actions">${copyBtn(d.sessions[0].resume, "Retomar última sesión")}</div>` : ""}</div>
+    <div class="stack">${kpis}
+    <div class="layout"><div class="stack">
+      ${d.history.length || d.progress.length ? `<section class="card"><div class="card-head"><h2>¿Cómo avanza?</h2>${d.report ? `<span class="meta">${esc(d.report.file)}</span>` : ""}</div>${d.history.length ? chart(d.history) : d.progress.map(meter).join("")}</section>` : ""}
+      ${table}
+      ${d.report ? `<section class="card"><details><summary>Informe completo</summary><div class="prose">${md(d.report.text)}</div></details></section>` : ""}
+    </div><aside class="stack">
+      <section class="card"><div class="card-head"><h2>Sesiones</h2></div>${d.sessions.length ? `<ul class="sessions">${d.sessions.map(sessionRow).join("")}</ul>` : `<p class="empty">Sin sesiones registradas.</p>`}</section>
+      <section class="card"><div class="card-head"><h2>Últimos commits</h2></div>${commitRows(d.commits)}</section>
+      <section class="card"><details><summary>Nota del proyecto</summary><div class="prose">${md(d.note)}</div></details></section>
+    </aside></div></div>`, { crumbs: [["/", "Proyectos"], [`/p/${enc(d.name)}`, d.name]] });
 }
 
 function renderTask(p, t) {
   const SKIP = new Set(["id", "title", "status", "area", "file", "depends", "dependents", "branches", "commits", "inReport", "project", "notes", "ports", "outputs", "paths", "fixtures", "acceptance"]);
-  const link = (x) => `<a href="/p/${enc(p.name)}/t/${enc(x.id)}"><code>${esc(x.id)}</code></a> ${pill(x.status)} <span class="muted">${esc(x.title)}</span>`;
-  const list = (xs, f) => xs?.length ? `<ul>${xs.map((x) => `<li>${f(x)}</li>`).join("")}</ul>` : `<span class="muted">—</span>`;
-  const extra = Object.entries(t).filter(([k]) => !SKIP.has(k));
+  const link = (x) => `<li><a href="/p/${enc(p.name)}/t/${enc(x.id)}">${esc(x.title || x.id)}</a><span class="grow meta">${esc(x.id)}</span>${taskBadge(x.status)}</li>`;
+  const extra = Object.entries(t).filter(([k, v]) => !SKIP.has(k) && v != null && !(Array.isArray(v) && !v.length));
+  const tags = (xs) => `<div class="tags">${xs.map((x) => `<code>${esc(x)}</code>`).join("")}</div>`;
   return page(t.id, `
-    <section class="card"><h2>${esc(t.title)} ${pill(t.status)}</h2>
-      <dl>
-        <dt>Área</dt><dd>${esc(t.area)} · <code>${esc(t.file)}</code></dd>
-        ${t.acceptance ? `<dt>Aceptación</dt><dd><code>${esc(t.acceptance)}</code> <button data-cmd="${esc(`cd ${p.dir} && ${t.acceptance}`)}">Copiar</button></dd>` : ""}
-        ${t.fixtures?.length ? `<dt>Fixtures</dt><dd>${t.fixtures.map((f) => `<code>${esc(f)}</code>`).join(" ")}</dd>` : ""}
-        ${t.paths?.length ? `<dt>Rutas</dt><dd>${t.paths.map((f) => `<code>${esc(f)}</code>`).join(" ")}</dd>` : ""}
+    <div class="page-head"><div><h1>${esc(t.title)}</h1><p>${esc(t.id)} · área ${esc(t.area)} · ${esc(t.file)}</p></div>
+      <div class="actions">${taskBadge(t.status)}</div></div>
+    <div class="layout"><div class="stack">
+      <section class="card"><div class="card-head"><h2>Definición</h2></div><dl class="facts">
+        ${t.acceptance ? `<dt>Aceptación</dt><dd><code>${esc(t.acceptance)}</code><div style="margin-top:8px">${copyBtn(`cd ${p.dir} && ${t.acceptance}`)}</div></dd>` : ""}
+        ${t.fixtures?.length ? `<dt>Fixtures</dt><dd>${tags(t.fixtures)}</dd>` : ""}
+        ${t.paths?.length ? `<dt>Puede tocar</dt><dd>${tags(t.paths)}</dd>` : ""}
         ${extra.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${typeof v === "object" ? `<pre>${esc(YAML.stringify(v))}</pre>` : esc(v)}</dd>`).join("")}
-      </dl>
-      ${t.notes ? `<h3>Notas</h3><p>${esc(t.notes)}</p>` : ""}
-    </section>
-    <div class="cols"><div>
-      ${t.ports?.length ? `<section class="card"><h2>Qué porta</h2><table><tr><th>Fichero</th><th>Líneas</th><th>Qué</th></tr>${t.ports.map((x) => `<tr><td><code>${esc(x.file)}</code></td><td>${esc(x.lines)}</td><td>${esc(x.what)}</td></tr>`).join("")}</table></section>` : ""}
-      ${t.outputs?.length ? `<section class="card"><h2>Salidas (${t.outputs.length})</h2>${list(t.outputs, (x) => `<code>${esc(x)}</code>`)}</section>` : ""}
-      <section class="card"><h2>Commits que la mencionan (${t.commits.length})</h2>${t.commits.length ? `<table>${t.commits.map((c) => `<tr><td class="muted">${ago(c.time)}</td><td><code>${esc(c.hash)}</code> ${esc(c.subject)}</td></tr>`).join("")}</table>` : `<div class="muted">Ninguno</div>`}</section>
-      ${t.inReport.length ? `<section class="card"><h2>En el informe de progreso</h2><div class="note">${md(t.inReport.join("\n"))}</div></section>` : ""}
-    </div><div>
-      <section class="card"><h2>Depende de</h2>${list(t.depends, link)}</section>
-      <section class="card"><h2>La necesitan</h2>${list(t.dependents, link)}</section>
-      <section class="card"><h2>Ramas</h2>${list(t.branches, (b) => `<code>${esc(b)}</code>`)}</section>
-    </div></div>`, { crumbs: [[`/p/${enc(p.name)}`, p.name], [`/p/${enc(p.name)}/t/${enc(t.id)}`, t.id]], refresh: 0 });
+        ${t.notes ? `<dt>Notas</dt><dd class="prose"><p>${esc(t.notes)}</p></dd>` : ""}
+      </dl></section>
+      ${t.ports?.length ? `<section class="card"><div class="card-head"><h2>Qué porta del bash</h2></div><div class="frame"><table><thead><tr><th>Fichero</th><th class="num">Líneas</th><th>Qué</th></tr></thead><tbody>${t.ports.map((x) => `<tr><td><code>${esc(x.file)}</code></td><td class="num">${esc(x.lines)}</td><td>${esc(x.what)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}
+      ${t.outputs?.length ? `<section class="card"><details><summary>Salidas que produce (${t.outputs.length})</summary><ul class="rows">${t.outputs.map((x) => `<li><code>${esc(x)}</code></li>`).join("")}</ul></details></section>` : ""}
+      <section class="card"><div class="card-head"><h2>Commits que la mencionan</h2><span class="meta num">${t.commits.length}</span></div>${commitRows(t.commits)}</section>
+      ${t.inReport.length ? `<section class="card"><div class="card-head"><h2>En el informe de progreso</h2></div><div class="prose">${md(t.inReport.join("\n"))}</div></section>` : ""}
+    </div><aside class="stack">
+      <section class="card"><div class="card-head"><h2>Depende de</h2></div>${t.depends.length ? `<ul class="rows">${t.depends.map(link).join("")}</ul>` : `<p class="empty">No depende de ninguna tarea.</p>`}</section>
+      <section class="card"><div class="card-head"><h2>La necesitan</h2></div>${t.dependents.length ? `<ul class="rows">${t.dependents.map(link).join("")}</ul>` : `<p class="empty">Ninguna tarea depende de esta.</p>`}</section>
+      <section class="card"><div class="card-head"><h2>Ramas</h2></div>${t.branches.length ? `<ul class="rows">${t.branches.map((b) => `<li><code>${esc(b)}</code></li>`).join("")}</ul>` : `<p class="empty">Sin ramas con este id.</p>`}</section>
+    </aside></div>`, { crumbs: [["/", "Proyectos"], [`/p/${enc(p.name)}`, p.name], [`/p/${enc(p.name)}/t/${enc(t.id)}`, t.id]], refresh: 0 });
 }
 
 // ---------- servidor ----------
 
+const ASSETS = path.join(ROOT, "assets");
+const TYPES = { ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
+
 http.createServer((req, res) => {
-  const send = (code, type, body) => { res.writeHead(code, { "content-type": type }); res.end(body); };
+  const send = (code, type, body, extra = {}) => { res.writeHead(code, { "content-type": type, ...extra }); res.end(body); };
   const html = (body) => send(200, "text/html; charset=utf-8", body);
   const json = (data) => send(200, "application/json", JSON.stringify(data));
-  const notFound = () => send(404, "text/plain; charset=utf-8", "No encontrado");
+  const notFound = () => send(404, "text/html; charset=utf-8", page("No encontrado", `<div class="page-head"><div><h1>No encontrado</h1><p>Esa página no existe. <a href="/">Volver a proyectos</a>.</p></div></div>`, { refresh: 0 }));
   try {
     const url = new URL(req.url, "http://x");
+    if (url.pathname.startsWith("/assets/")) {
+      const f = path.join(ASSETS, path.normalize(url.pathname.slice(8)).replace(/^(\.\.[/\\])+/, ""));
+      if (!f.startsWith(ASSETS) || !fs.existsSync(f)) return notFound();
+      return send(200, TYPES[path.extname(f)] || "application/octet-stream", fs.readFileSync(f), { "cache-control": "max-age=86400" });
+    }
     const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     const api = parts[0] === "api";
     if (api) parts.shift();
