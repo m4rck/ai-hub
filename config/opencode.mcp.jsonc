@@ -1,0 +1,10 @@
+// Añadir dentro de ~/.config/opencode/opencode.jsonc
+{
+  "mcp": {
+    "basic-memory": {
+      "type": "local",
+      "command": ["uvx", "basic-memory", "mcp", "--project", "ai-hub"],
+      "enabled": true
+    }
+  }
+}
