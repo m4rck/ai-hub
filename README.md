@@ -38,6 +38,7 @@ A project note can declare where the dashboard reads its data:
 ```md
 - **Progress:** docs/progress/STATUS.md
 - **Tasks:** docs/backlog/*.yaml
+- **Repos:** web, web-v2, mobile   # multi-repo project: folders under Path
 ```
 
 ## Dashboard

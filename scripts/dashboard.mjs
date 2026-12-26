@@ -176,6 +176,23 @@ function commits(dir, args = [], n = 15) {
   return out ? out.split("\n").map((l) => { const [hash, t, author, subject] = l.split("\x1f"); return { hash, time: t * 1000, author, subject }; }) : [];
 }
 
+// Repos of a multi-repo project: "- **Repos:** web, web-v2" (relative to the project path).
+function repos(p, note) {
+  const m = note.match(/^- \*\*Repos:\*\*\s*(.+)$/m);
+  if (!m) return [];
+  return m[1].split(",").map((x) => x.trim().replace(/`/g, "")).filter(Boolean).map((name) => {
+    const dir = path.join(p.dir, name);
+    const g = gitInfo(dir);
+    const last = g ? commits(dir, [], 1)[0] : null;
+    return { name, dir, exists: fs.existsSync(dir), ...(g || {}), last };
+  });
+}
+
+function repoCommits(rs, n = 15) {
+  return rs.filter((r) => r.branch !== undefined).flatMap((r) => commits(r.dir, [], n).map((c) => ({ ...c, repo: r.name })))
+    .sort((a, b) => b.time - a.time).slice(0, n);
+}
+
 // ---------- model ----------
 
 function findProject(name) { return readIndex().find((p) => p.name === name); }
@@ -191,6 +208,7 @@ function summary(p) {
     progress: progress(status),
     taskCounts: countBy(ts, "status"),
     git: exists ? gitInfo(p.dir) : null,
+    repos: exists ? repos(p, note) : [],
     sessions: sessionsFor(p, note),
   };
 }
@@ -207,9 +225,15 @@ function detail(p) {
     report: status ? { file: path.relative(p.dir, status), text: fs.readFileSync(status, "utf8") } : null,
     tasks: ts.map(({ id, title, status, area, depends, file }) => ({ id, title, status, area, depends: depends || [], file })),
     git: exists ? gitInfo(p.dir) : null,
-    commits: exists ? commits(p.dir) : [],
+    repos: exists ? repos(p, note) : [],
+    commits: [],
     sessions: sessionsFor(p, note, 10),
   };
+}
+
+function withCommits(d) {
+  d.commits = d.repos.length ? repoCommits(d.repos) : d.exists ? commits(d.dir) : [];
+  return d;
 }
 
 function taskDetail(p, id) {
@@ -332,7 +356,7 @@ const sessionRow = (s) => `<li class="session">
 </li>`;
 
 const commitRows = (list) => list.length
-  ? `<ul class="rows">${list.map((c) => `<li><code>${esc(c.hash)}</code><span class="grow">${esc(c.subject)}</span><span class="meta num">${ago(c.time)}</span></li>`).join("")}</ul>`
+  ? `<ul class="rows">${list.map((c) => `<li>${c.repo ? `<span class="badge" data-tone="muted"><i></i>${esc(c.repo)}</span>` : ""}<code>${esc(c.hash)}</code><span class="grow">${esc(c.subject)}</span><span class="meta num">${ago(c.time)}</span></li>`).join("")}</ul>`
   : `<p class="empty">No commits.</p>`;
 
 const CSS = `
@@ -524,7 +548,7 @@ function renderHome(projects) {
         ${p.pending.length ? `<ul class="pending">${p.pending.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="empty">Nothing pending.</p>`}
       </section>
       <footer class="pc-foot">
-        <span class="meta">${p.git ? `<span class="branch">${esc(p.git.branch)}</span> · ${p.git.dirty ? `${p.git.dirty} uncommitted changes` : "no changes"}` : p.exists ? "No git" : "Folder not found"}</span>
+        <span class="meta">${p.repos.length ? `${p.repos.length} repos · ${p.repos.filter((r) => r.dirty).length ? `${p.repos.filter((r) => r.dirty).length} with uncommitted changes` : "no changes"}` : p.git ? `<span class="branch">${esc(p.git.branch)}</span> · ${p.git.dirty ? `${p.git.dirty} uncommitted changes` : "no changes"}` : p.exists ? "No git" : "Folder not found"}</span>
         <a class="btn sm primary" href="/p/${enc(p.name)}">View project</a>
       </footer>
     </article>`;
@@ -580,6 +604,7 @@ function renderProject(d) {
       ${d.report ? `<section class="card"><details><summary>Full report</summary><div class="prose">${md(d.report.text)}</div></details></section>` : ""}
     </div><aside class="stack">
       <section class="card"><div class="card-head"><h2>Sessions</h2></div>${d.sessions.length ? `<ul class="sessions">${d.sessions.map(sessionRow).join("")}</ul>` : `<p class="empty">No sessions recorded.</p>`}</section>
+      ${d.repos.length ? `<section class="card"><div class="card-head"><h2>Repositories</h2><span class="meta num">${d.repos.length}</span></div><ul class="rows">${d.repos.map((r) => `<li class="dep"><div class="dep-meta"><span class="strong">${esc(r.name)}</span>${r.branch === undefined ? badge([r.exists ? "No git" : "Missing", "muted"]) : r.dirty ? badge([`${r.dirty} changes`, "warning"]) : badge(["Clean", "success"])}</div>${r.branch !== undefined ? `<div class="dep-meta"><span class="meta ellipsis branch">${esc(r.branch)}</span><span class="meta num">${r.last ? ago(r.last.time) : "—"}</span></div>` : ""}</li>`).join("")}</ul></section>` : ""}
       <section class="card"><div class="card-head"><h2>Latest commits</h2></div>${commitRows(d.commits)}</section>
       <section class="card"><details><summary>Project note</summary><div class="prose">${md(d.note)}</div></details></section>
     </aside></div></div>`, { crumbs: [["/", "Projects"], [`/p/${enc(d.name)}`, d.name]] });
@@ -639,7 +664,7 @@ http.createServer((req, res) => {
     if (parts[0] !== "p" || !parts[1]) return notFound();
     const p = findProject(parts[1]);
     if (!p) return notFound();
-    if (parts.length === 2) { const d = detail(p); return api ? json(d) : html(renderProject(d)); }
+    if (parts.length === 2) { const d = withCommits(detail(p)); return api ? json(d) : html(renderProject(d)); }
     if (parts[2] === "t" && parts[3]) {
       const t = taskDetail(p, parts[3]);
       if (!t) return notFound();
