@@ -142,6 +142,26 @@ function progress(file) {
   return out;
 }
 
+// Why each blocked task is blocked: the "Why" column of a "### Blocked" table in the progress report,
+// falling back to the sentence of the task's notes that says blocked/deferred/superseded.
+function blockedReasons(file) {
+  if (!file) return {};
+  const m = fs.readFileSync(file, "utf8").match(/^### Blocked\s*\n([\s\S]*?)(?=^#{1,3} |(?![\s\S]))/m);
+  const out = {};
+  if (!m) return out;
+  for (const l of m[1].split("\n").filter((x) => /^\|/.test(x) && !/^\|\s*(Ticket|-)/.test(x))) {
+    const [ticket, why] = l.split("|").slice(1, -1).map((c) => c.trim());
+    const id = (ticket.match(/`([^`]+)`/) || [])[1];
+    if (id && why) out[id] = why.replace(/^Blocked:\s*/i, "");
+  }
+  return out;
+}
+
+function reasonFromNotes(notes) {
+  const sentences = String(notes || "").replace(/\s+/g, " ").split(/(?<=\.)\s+/);
+  return sentences.find((x) => /\b(blocked|deferred|superseded|waiting|until)\b/i.test(x)) || "";
+}
+
 function history(file) {
   const f = file && path.join(path.dirname(file), "status-history.csv");
   if (!f || !fs.existsSync(f)) return [];
@@ -297,7 +317,8 @@ function detail(p) {
     progress: progress(status),
     history: history(status),
     report: status ? { file: path.relative(p.dir, status), text: fs.readFileSync(status, "utf8") } : null,
-    tasks: ts.map(({ id, title, status, area, depends, file }) => ({ id, title, status, area, depends: depends || [], file })),
+    tasks: ts.map(({ id, title, status, area, depends, file, notes }) => ({ id, title, status, area, depends: depends || [], file,
+      why: status === "blocked" ? (blockedReasons(statusFile(p, note))[id] || reasonFromNotes(notes)) : "" })),
     git: exists ? gitInfo(p.dir) : null,
     repos: exists ? repos(p, note) : [],
     commits: [],
@@ -324,6 +345,7 @@ function taskDetail(p, id) {
     branches,
     commits: commits(p.dir, ["--all", "--fixed-strings", `--grep=${id}`], 30),
     inReport: extractMentions(statusFile(p, note), id),
+    why: t.status === "blocked" ? (blockedReasons(statusFile(p, note))[id] || reasonFromNotes(t.notes)) : "",
   };
 }
 
@@ -517,7 +539,8 @@ tbody tr:hover{background:var(--surface-muted)}td a.row-link{text-decoration:non
 details>summary::before{content:"›";display:inline-block;transition:transform var(--fast) var(--ease)}details[open]>summary::before{transform:rotate(90deg)}
 dl.facts{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;margin:0}dl.facts dt{color:var(--fg-muted);font-size:13px;font-weight:500;padding-top:2px}dl.facts dd{margin:0;overflow-wrap:anywhere}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
-.alert{border-left:4px solid var(--warning)}
+.alert{border-left:4px solid var(--warning)}.alert-danger{border-left:4px solid var(--danger)}.why-big{margin:0}
+.why{margin-top:6px;font-size:13px;color:var(--fg-muted);border-left:2px solid var(--danger);padding-left:8px}.why b{color:var(--danger);font-weight:600}
 .collapse{margin-left:8px;width:32px;height:32px;flex:none;border:0;border-radius:var(--pill);background:transparent;color:var(--fg-muted);cursor:pointer;display:inline-grid;place-items:center}
 .collapse:hover{background:var(--surface-muted);color:var(--fg)}.collapse svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--fast) var(--ease)}
 .card-head .meta+.collapse{margin-left:8px}.card-head h2+.collapse{margin-left:auto}.card-head h2+.meta{margin-left:auto}
@@ -765,7 +788,7 @@ function renderProject(d) {
       <select id="area" class="field" aria-label="Area"><option value="">All areas</option>${areas.map((a) => `<option>${esc(a)}</option>`).join("")}</select></div>
     <div class="frame"><table id="tasks"><thead><tr><th>Task</th><th>Status</th><th class="hide-sm">Depends on</th></tr></thead><tbody>
     ${sorted.map((t) => `<tr data-s="${esc(t.status)}" data-a="${esc(t.area)}">
-      <td><a class="row-link" href="/p/${enc(d.name)}/t/${enc(t.id)}">${esc(t.title)}</a><div class="meta id">${esc(t.id)}</div></td>
+      <td><a class="row-link" href="/p/${enc(d.name)}/t/${enc(t.id)}">${esc(t.title)}</a><div class="meta id">${esc(t.id)}</div>${t.why ? `<div class="why"><b>Why blocked:</b> ${esc(t.why)}</div>` : ""}</td>
       <td>${taskBadge(t.status)}</td><td class="hide-sm meta">${t.depends.length ? t.depends.map(esc).join(", ") : "—"}</td></tr>`).join("")}
     </tbody></table><p id="none" class="empty" style="padding:16px" hidden>No tasks match the filters.</p></div>
   </section>` : `<section class="card"><h2>Tasks</h2><p class="empty">This project declares no tasks. Add <code>- **Tasks:** path/*.yaml</code> to its note.</p></section>`;
@@ -799,6 +822,7 @@ function renderTask(p, t) {
     <div class="page-head"><div><h1>${esc(t.title)}</h1><p>${esc(t.id)} · area ${esc(t.area)} · ${esc(t.file)}</p></div>
       <div class="actions">${taskBadge(t.status)}</div></div>
     <div class="layout"><div class="stack">
+      ${t.why ? `<section class="card alert-danger"><div class="card-head"><h2>Why it is blocked</h2></div><p class="why-big">${esc(t.why)}</p></section>` : ""}
       <section class="card"><div class="card-head"><h2>Definition</h2></div><dl class="facts">
         ${t.acceptance ? `<dt>Acceptance</dt><dd><code>${esc(t.acceptance)}</code><div style="margin-top:8px">${copyBtn(`cd ${p.dir} && ${t.acceptance}`)}</div></dd>` : ""}
         ${t.fixtures?.length ? `<dt>Fixtures</dt><dd>${tags(t.fixtures)}</dd>` : ""}
