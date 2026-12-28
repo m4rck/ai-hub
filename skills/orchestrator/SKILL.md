@@ -47,4 +47,5 @@ Update the Status column of `index`.
 - Never merge, push or delete worktrees without confirmation.
 - Dates as YYYY-MM-DD.
 - Notes short, actionable and in English; no secrets.
+- Notes hold current state, not a log: fix stale lines, keep the size and Status budget from AGENTS.md.
 - Commit messages in English.

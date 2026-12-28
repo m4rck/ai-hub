@@ -1,10 +1,17 @@
 // Add inside ~/.config/opencode/opencode.jsonc
+// protocol: Basic Memory only speaks 2026-07-28; pinning it skips the auto probe, which times out on slow uvx startups.
+// pool + cwd: one shared process for every open directory.
 {
   "mcp": {
-    "basic-memory": {
-      "type": "local",
-      "command": ["uvx", "basic-memory", "mcp", "--project", "ai-hub"],
-      "enabled": true
+    "servers": {
+      "basic-memory": {
+        "type": "local",
+        "command": ["uvx", "basic-memory", "mcp", "--project", "ai-hub"],
+        "protocol": "2026-07-28",
+        "pool": true,
+        "cwd": "~",
+        "timeout": { "startup": 60000 }
+      }
     }
   }
 }

@@ -6,6 +6,8 @@ import path from "node:path";
 const CHECK = /^(\s*)[-*]\s*\[(.?)\]\s*(.*)$/;
 const VALID = new Set([" ", "~", "x", "X", "!", "-"]);
 const MAX_LINE = 160;
+const MAX_BYTES = 6000;
+const MAX_STATUS = 5;
 
 export function lintNote(name, text, indexNames = null) {
   const out = [];
@@ -39,6 +41,19 @@ export function lintNote(name, text, indexNames = null) {
     }
   }
   if (indexNames && !indexNames.includes(name)) warn(0, "project is not listed in index.md");
+
+  const size = Buffer.byteLength(text, "utf8");
+  if (size > MAX_BYTES) warn(0, `note is ${(size / 1024).toFixed(1)} KB: keep it under ${MAX_BYTES / 1000} KB (fold old status, drop done subtasks and stale sessions)`);
+  const body = (title) => {
+    const s = sections.find((x) => x.title === title);
+    if (!s) return [];
+    const end = (sections.find((x) => x.line > s.line) || { line: lines.length + 1 }).line;
+    return lines.slice(s.line, end - 1).map((l, i) => ({ l, n: s.line + i + 1 }));
+  };
+  const status = body("Status").filter(({ l }) => /^- /.test(l));
+  if (status.length > MAX_STATUS) warn(status[0].n, `'## Status' has ${status.length} lines: keep at most ${MAX_STATUS}, fold older ones into one summary line`);
+  for (const { l, n } of body("Details")) if (/^- \d{4}-\d{2}-\d{2}/.test(l)) warn(n, "dated snapshot in '## Details': state the current fact instead");
+  for (const { l, n } of body("Sessions")) if (/SUPERSEDED/i.test(l)) warn(n, "superseded session: remove it");
 
   const ep = sections.find((s) => s.title === "Epics");
   if (ep) {

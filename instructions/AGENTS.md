@@ -31,8 +31,18 @@ Check the format with `node ~/git/src/github.com/ai-hub/scripts/lint-notes.mjs` 
 What to update: **Status** (date YYYY-MM-DD + one line), **Pending**, **Decisions**, **Sessions**,
 and the Status column of `index` if it changes. Keep notes short, write them in English, no secrets.
 
+## Keep the note current and lean
+A note is the current state of the project, not a log; git history (memory autocommit) keeps everything removed.
+- When a fact changes, fix or delete every line that now contradicts it (task text, **Details**, **Pending**), not just add a new one.
+- No point-in-time snapshots ("as of 21:50: nothing pushed"); state the fact and rewrite it when it changes.
+- Do not copy what can be read live (branches, commits, PR state, file contents); keep ids, links and paths.
+- Budget: the note under 6 KB; **Status** at most 5 lines (fold older ones into one summary line);
+  **Decisions** only those still in force; **Pending** only open items.
+- When a task is done, drop its done subtasks. Remove sessions that are superseded or will not be resumed.
+
 ## When closing or switching topic
-If the user says "close", "I'm done", "pause" or switches project: bring the note up to date and confirm in one line what you saved.
+If the user says "close", "I'm done", "pause" or switches project: bring the note up to date, apply the lean rules above,
+and confirm in one line what you saved.
 
 ## Other rules
 - Commit messages are always in English.
