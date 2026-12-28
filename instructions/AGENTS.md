@@ -40,6 +40,12 @@ A note is the current state of the project, not a log; git history (memory autoc
   **Decisions** only those still in force; **Pending** only open items.
 - When a task is done, drop its done subtasks. Remove sessions that are superseded or will not be resumed.
 
+## Editing notes with the MCP
+`bm_edit` commands: `append`/`prepend` add to the end/start of the whole note and take no `section`;
+`replace_section`, `insert_before_section`, `insert_after_section` take `section` (a heading, e.g. "Decisions");
+`find_replace` takes `find_text`. To add a line to a section: `bm_read` the section, then `replace_section` with the
+section's full new content (or `find_replace` on a nearby line). Never `append` to add to a section.
+
 ## When closing or switching topic
 If the user says "close", "I'm done", "pause" or switches project: bring the note up to date, apply the lean rules above,
 and confirm in one line what you saved.
