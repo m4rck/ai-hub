@@ -39,6 +39,9 @@ VSP="$HOME/Library/Application Support/Code/User/prompts"
 mkdir -p "$VSP"
 { printf -- '---\napplyTo: "**"\ndescription: ai-hub shared memory rules\n---\n\n'; cat "$ROOT/instructions/AGENTS.md"; } > "$VSP/ai-hub.instructions.md"
 
+echo "==> Dashboard service (launchd, port 4747)"
+"$ROOT/scripts/install-dashboard.sh"
+
 echo "==> Memory autocommit"
 "$ROOT/scripts/install-autocommit.sh"
 
