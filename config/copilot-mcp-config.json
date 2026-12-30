@@ -2,9 +2,18 @@
   "mcpServers": {
     "basic-memory": {
       "type": "local",
-      "command": "uvx",
-      "args": ["basic-memory", "mcp", "--project", "ai-hub"],
-      "tools": ["*"]
+      "command": "env",
+      "args": [
+        "XDG_CONFIG_HOME=/Users/marc.pons/.config",
+        "uvx",
+        "basic-memory",
+        "mcp",
+        "--project",
+        "ai-hub"
+      ],
+      "tools": [
+        "*"
+      ]
     }
   }
 }

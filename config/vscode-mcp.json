@@ -1,1 +1,1 @@
-{"name":"basic-memory","type":"stdio","command":"uvx","args":["basic-memory","mcp","--project","ai-hub"]}
+{"name": "basic-memory", "type": "stdio", "command": "env", "args": ["XDG_CONFIG_HOME=/Users/marc.pons/.config", "uvx", "basic-memory", "mcp", "--project", "ai-hub"]}

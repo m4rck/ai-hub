@@ -1,4 +1,6 @@
 // Add inside ~/.config/opencode/opencode.jsonc
+// "env XDG_CONFIG_HOME=..." because the OpenCode service runs without XDG_CONFIG_HOME, and Basic Memory then
+// reads ~/.basic-memory instead of ~/.config/basic-memory (where the ai-hub project is registered).
 // protocol: Basic Memory only speaks 2026-07-28; pinning it skips the auto probe, which times out on slow uvx startups.
 // pool + cwd: one shared process for every open directory.
 {
@@ -6,7 +8,7 @@
     "servers": {
       "basic-memory": {
         "type": "local",
-        "command": ["uvx", "basic-memory", "mcp", "--project", "ai-hub"],
+        "command": ["env", "XDG_CONFIG_HOME=/Users/marc.pons/.config", "uvx", "basic-memory", "mcp", "--project", "ai-hub"],
         "protocol": "2026-07-28",
         "pool": true,
         "cwd": "~",
